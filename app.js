@@ -382,13 +382,15 @@ function renderPage() {
   page.style.height = h + 'px';
 
   const leftFacing = document.getElementById('facingLeftPage');
+  const leftBadge = document.getElementById('leftPageNumBadge');
+  if (leftBadge) { leftBadge.textContent = ''; leftBadge.style.display = 'none'; }
+
   if (state.facingPages && !state.isMaster && state.currentPage > 0) {
     leftFacing.style.display = 'block';
     leftFacing.style.width = w + 'px'; leftFacing.style.height = h + 'px';
     const lm = document.getElementById('leftMarginBox');
     lm.style.top = state.marginTop + 'px'; lm.style.bottom = state.marginBottom + 'px';
     lm.style.left = state.marginOutside + 'px'; lm.style.right = state.marginInside + 'px';
-    document.getElementById('leftPageNumBadge').textContent = formatPageNumber(state.currentPage);
   } else {
     leftFacing.style.display = 'none';
   }
@@ -414,7 +416,8 @@ function renderPage() {
   state.vGuides.forEach(xPos => { const vg = document.createElement('div'); vg.className = 'ruler-guide-v'; vg.style.left = xPos + 'px'; page.appendChild(vg); });
 
   masterBanner.style.display = state.isMaster ? 'block' : 'none';
-  pageNumBadge.textContent = state.isMaster ? 'LM / RM' : formatPageNumber(state.currentPage + 1);
+  pageNumBadge.textContent = '';
+  pageNumBadge.style.display = 'none';
 
   page.querySelectorAll('.item').forEach(n => n.remove());
   selectedEl = null;
@@ -1499,7 +1502,7 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>खालचा Control Palette आणि L | R बार नेहमी स्क्रीनवर राहतो. लॉक केलेल्या बॉक्सवर झूम मोकळे राहते.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>पानावरील कोपऱ्यातील पेज नंबर स्क्रीन व PDF मधून बंद केले आहेत.</p></div>`;
   } else {
     body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
