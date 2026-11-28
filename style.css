@@ -1,7 +1,6 @@
 * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
 body { margin: 0; background: #808080; color: #000; user-select: none; overflow: hidden; }
 
-/* Title Bar */
 .titlebar {
   background: linear-gradient(90deg, #0a246a, #3a6ea5);
   color: #fff; padding: 2px 8px; font-size: 11.5px; font-weight: bold;
@@ -12,7 +11,6 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   border: 1px solid #000; font-size: 10px;
 }
 
-/* Menu Bar */
 .menubar {
   background: #ece9d8; border-bottom: 1px solid #808080;
   padding: 1px 4px; display: flex; flex-wrap: wrap; gap: 1px; font-size: 11.5px;
@@ -24,7 +22,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 .menu-group:hover .menu-title { background: #316ac5; color: #fff; }
 .dropdown {
-  display: none; position: absolute; left: 0; top: 100%; min-width: 245px;
+  display: none; position: absolute; left: 0; top: 100%; min-width: 250px;
   background: #ece9d8; border: 1px solid #808080; box-shadow: 2px 2px 5px rgba(0,0,0,0.35);
   z-index: 80; flex-direction: column; padding: 2px 0; max-height: 78vh; overflow-y: auto;
 }
@@ -38,12 +36,10 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .dropdown button:hover span { color: #fff; }
 .sep { height: 1px; background: #b5b2a4; margin: 2px 4px; }
 
-/* Main Desk */
 .main-desk {
   display: flex; flex-direction: column; height: calc(100vh - 44px); position: relative;
 }
 
-/* Top Precision 1/16" Ruler */
 .top-ruler-row {
   display: flex; height: 20px; background: #fff; border-bottom: 1px solid #000; z-index: 15;
 }
@@ -53,7 +49,6 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 #topRulerCanvas { flex: 1; display: block; cursor: ns-resize; background: #fff; touch-action: none; }
 
-/* Middle Area */
 .desk-middle {
   flex: 1; display: flex; overflow: hidden; position: relative; background: #808080;
 }
@@ -62,7 +57,6 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 #leftRulerCanvas { display: block; cursor: ew-resize; background: #fff; touch-action: none; }
 
-/* Draggable Floating 2-Column Tool Palette */
 .tool-palette {
   position: absolute; left: 26px; top: 10px;
   width: 52px; background: #ece9d8;
@@ -86,7 +80,6 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   border-right: 1px solid #fff; border-bottom: 1px solid #fff;
 }
 
-/* Pasteboard & Pages */
 .pasteboard {
   flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start;
   padding: 18px 24px 70px 70px; background: #808080;
@@ -98,40 +91,21 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   border: 1px solid #000; box-shadow: 3px 3px 0 #404040; overflow: hidden;
 }
 .facing-left { background: #f8fafc; border-right: 2px solid #334155; }
-.margin-box {
-  position: absolute; border: 1px solid #e879f9; pointer-events: none; z-index: 1;
-}
-.column-guide {
-  position: absolute; top: 0; bottom: 0; border-right: 1px solid #38bdf8;
-  pointer-events: none; z-index: 1;
-}
-.ruler-guide-h {
-  position: absolute; left: 0; right: 0; border-top: 1px solid #06b6d4;
-  pointer-events: none; z-index: 2;
-}
-.ruler-guide-v {
-  position: absolute; top: 0; bottom: 0; border-left: 1px solid #06b6d4;
-  pointer-events: none; z-index: 2;
-}
-.page-num-badge {
-  position: absolute; bottom: 10px; right: 14px; font-size: 11px; color: #555; pointer-events: none; z-index: 2;
-}
-.master-banner {
-  position: absolute; top: 4px; left: 8px; font-size: 10.5px; background: #fef08a;
-  padding: 1px 5px; border: 1px solid #ca8a04; z-index: 5; display: none;
-}
+.margin-box { position: absolute; border: 1px solid #e879f9; pointer-events: none; z-index: 1; }
+.column-guide { position: absolute; top: 0; bottom: 0; border-right: 1px solid #38bdf8; pointer-events: none; z-index: 1; }
+.ruler-guide-h { position: absolute; left: 0; right: 0; border-top: 1px solid #06b6d4; pointer-events: none; z-index: 2; }
+.ruler-guide-v { position: absolute; top: 0; bottom: 0; border-left: 1px solid #06b6d4; pointer-events: none; z-index: 2; }
+.page-num-badge { position: absolute; bottom: 10px; right: 14px; font-size: 11px; color: #555; pointer-events: none; z-index: 2; }
+.master-banner { position: absolute; top: 4px; left: 8px; font-size: 10.5px; background: #fef08a; padding: 1px 5px; border: 1px solid #ca8a04; z-index: 5; display: none; }
 
-/* Objects & 8-Handle Selection Box + Windowshades */
 .item { position: absolute; cursor: move; z-index: 3; touch-action: none; }
 .item.selected { outline: 1px solid #0055ff; }
 .item.locked { cursor: not-allowed; }
 .item.nonprinting { opacity: 0.55; outline: 1px dotted #dc2626; }
-.item.text-wrap { box-shadow: 0 0 0 4px rgba(59,130,246,0.25); }
+.item.text-wrap { box-shadow: 0 0 0 5px rgba(59,130,246,0.28); }
 .item.masked { overflow: hidden; border: 1.5px dashed #16a34a !important; }
 
-.text-item {
-  min-width: 110px; min-height: 26px; padding: 3px; white-space: pre-wrap; user-select: text;
-}
+.text-item { min-width: 110px; min-height: 26px; padding: 3px; white-space: pre-wrap; user-select: text; overflow: hidden; }
 .text-item[contenteditable="true"] { cursor: text; outline: 1px dashed #0055ff; }
 .rect-item { width: 150px; height: 95px; }
 .ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
@@ -146,10 +120,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .table-item table { width: 100%; height: 100%; border-collapse: collapse; background: #fff; }
 .table-item td { border: 1px solid #000; padding: 3px; font-size: 12px; user-select: text; }
 
-/* 8 Black Handles + Windowshades */
-.sel-handle {
-  position: absolute; width: 6px; height: 6px; background: #000; border: 1px solid #fff; z-index: 12;
-}
+.sel-handle { position: absolute; width: 6px; height: 6px; background: #000; border: 1px solid #fff; z-index: 12; }
 .h-nw { left: -4px; top: -4px; cursor: nwse-resize; }
 .h-n  { left: 50%; top: -4px; transform: translateX(-50%); cursor: ns-resize; }
 .h-ne { right: -4px; top: -4px; cursor: nesw-resize; }
@@ -160,34 +131,23 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .h-w  { left: -4px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
 
 .windowshade-top, .windowshade-bot {
-  position: absolute; left: 50%; transform: translateX(-50%); width: 22px; height: 5px;
-  background: #fff; border: 1px solid #000; z-index: 11; pointer-events: none;
+  position: absolute; left: 50%; transform: translateX(-50%); width: 22px; height: 6px;
+  background: #fff; border: 1px solid #000; z-index: 11; font-size: 7px; line-height: 5px; text-align: center;
 }
-.windowshade-top { top: -6px; }
-.windowshade-bot { bottom: -6px; }
+.windowshade-top { top: -7px; pointer-events: none; }
+.windowshade-bot { bottom: -7px; cursor: pointer; }
+.windowshade-bot.overflow { background: #dc2626; color: #fff; }
 
-/* Story Editor */
-.story-editor {
-  flex: 1; display: flex; flex-direction: column; background: #fff; padding: 10px;
-}
-.story-header {
-  display: flex; justify-content: space-between; align-items: center;
-  background: #ece9d8; padding: 4px 8px; border: 1px solid #808080; font-size: 11.5px;
-}
-.story-editor textarea {
-  flex: 1; width: 100%; margin-top: 6px; padding: 10px; font-size: 14px; line-height: 1.5; user-select: text;
-}
+.story-editor { flex: 1; display: flex; flex-direction: column; background: #fff; padding: 10px; }
+.story-header { display: flex; justify-content: space-between; align-items: center; background: #ece9d8; padding: 4px 8px; border: 1px solid #808080; font-size: 11.5px; }
+.story-editor textarea { flex: 1; width: 100%; margin-top: 6px; padding: 10px; font-size: 14px; line-height: 1.5; user-select: text; }
 
-/* Floating Right Dock */
 .floating-dock {
   position: absolute; right: 12px; top: 10px; width: 280px; max-height: 70vh;
   background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
   box-shadow: 2px 2px 6px rgba(0,0,0,0.4); display: flex; flex-direction: column; z-index: 35;
 }
-.dock-header {
-  background: #0a246a; color: #fff; padding: 2px 6px; font-size: 11px; font-weight: bold;
-  display: flex; justify-content: space-between; align-items: center;
-}
+.dock-header { background: #0a246a; color: #fff; padding: 2px 6px; font-size: 11px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
 .dock-header button { background: #ece9d8; border: 1px solid #000; font-size: 10px; cursor: pointer; padding: 0 4px; }
 .dock-tabs { display: flex; background: #dcd8c4; border-bottom: 1px solid #808080; }
 .dock-tabs button { flex: 1; border: none; background: none; padding: 4px 2px; font-size: 10.5px; cursor: pointer; font-weight: bold; }
@@ -198,17 +158,13 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .swatch { height: 20px; border: 1px solid #000; cursor: pointer; }
 .list-row { display: flex; justify-content: space-between; align-items: center; padding: 3px 5px; border: 1px solid #ccc; margin-bottom: 3px; }
 
-/* Bottom Control Palette */
 .control-palette {
   background: #ece9d8; border-top: 2px solid #fff; border-bottom: 1px solid #808080;
   padding: 3px 6px; display: flex; align-items: center; gap: 6px; font-size: 11px; overflow-x: auto;
 }
 .cp-grip { width: 6px; height: 36px; background: #0a246a; flex-shrink: 0; }
 .cp-mode-col { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-.cp-tab {
-  width: 22px; height: 17px; padding: 0; font-size: 11px; font-weight: bold;
-  background: #dcd8c4; border: 1px solid #808080; cursor: pointer;
-}
+.cp-tab { width: 22px; height: 17px; padding: 0; font-size: 11px; font-weight: bold; background: #dcd8c4; border: 1px solid #808080; cursor: pointer; }
 .cp-tab.active { background: #fff; border-color: #000; }
 .cp-view { display: flex; align-items: center; gap: 6px; }
 .cp-stack { display: flex; flex-direction: column; gap: 2px; }
@@ -217,7 +173,6 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .control-palette select { font-size: 11px; padding: 1px 2px; }
 .control-palette button { font-size: 11px; padding: 1px 5px; cursor: pointer; background: #f5f4ea; border: 1px solid #808080; }
 
-/* Bottom Folded-Corner Page Strip */
 .page-bar {
   background: #ece9d8; border-top: 1px solid #808080;
   padding: 2px 6px; display: flex; align-items: center; gap: 4px; height: 26px; overflow-x: auto;
@@ -237,23 +192,28 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .pm-page-icon.active { background: #000; color: #fff; }
 .master-icon { background: #dcd8c4; }
 .master-icon.active { background: #000; color: #fff; }
-.page-nav-btn {
-  height: 20px; padding: 0 6px; font-size: 10.5px; background: #ece9d8;
-  border: 1px solid #808080; cursor: pointer; font-weight: bold;
-}
+.page-nav-btn { height: 20px; padding: 0 6px; font-size: 10.5px; background: #ece9d8; border: 1px solid #808080; cursor: pointer; font-weight: bold; }
 
-/* Modal */
 .modal-backdrop {
   display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
   justify-content: center; align-items: center; z-index: 120;
 }
 .modal {
   background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
-  padding: 12px; width: 380px; max-width: 94vw; max-height: 88vh; overflow-y: auto; font-size: 12px;
+  padding: 12px; width: 390px; max-width: 94vw; max-height: 88vh; overflow-y: auto; font-size: 12px;
 }
 .modal h3 { margin: 0 0 8px; font-size: 13.5px; border-bottom: 1px solid #808080; padding-bottom: 4px; }
 .modal-row { display: flex; justify-content: space-between; margin-bottom: 7px; align-items: center; gap: 8px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+
+/* Interactive Indents/Tabs Ruler inside Modal */
+.tab-ruler-bar {
+  position: relative; height: 24px; background: #fff; border: 1px solid #000; margin: 8px 0; cursor: pointer;
+}
+.tab-stop-pin {
+  position: absolute; top: 2px; width: 10px; height: 18px; background: #0a246a; color: #fff;
+  font-size: 9px; text-align: center; line-height: 18px; transform: translateX(-50%);
+}
 
 @media print {
   .titlebar, .menubar, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v { display: none !important; }
