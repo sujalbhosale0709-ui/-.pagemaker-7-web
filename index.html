@@ -2,7 +2,7 @@
 <html lang="mr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes" />
   <title>Adobe PageMaker 7.0 - [Untitled-1.pmd]</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -178,7 +178,8 @@
       <div class="dropdown">
         <button onclick="zoomStep(0.25)">Zoom In <span>Ctrl++</span></button>
         <button onclick="zoomStep(-0.25)">Zoom Out <span>Ctrl+-</span></button>
-        <button onclick="setZoom(0.75)">Fit Page in Window <span>Ctrl+0</span></button>
+        <button onclick="setZoom(1)">Reset Zoom 100% <span>Ctrl+0</span></button>
+        <button onclick="setZoom(0.75)">Fit Page in Window</button>
         <button onclick="setZoom(0.5)">Entire Pasteboard <span>Shift+Ctrl+0</span></button>
         <div class="sep"></div>
         <button onclick="setZoom(0.5)">50% <span>Ctrl+5</span></button>
@@ -228,6 +229,7 @@
     <button onclick="editSelectedTextNow()" title="Type / Edit Text">✎ Type</button>
     <button onclick="fitBoxToPageMargin()" title="Fit to Pink Margin">⬜ Page Fit</button>
     <button onclick="fitBoxToColumnMargin()" title="Fit to Column Margin">▥ Col Fit</button>
+    <button onclick="setZoom(1)" title="Reset Zoom 100%">🔍 100%</button>
     <button onclick="copyItem()" title="Copy">Copy</button>
     <button onclick="pasteItem()" title="Paste">Paste</button>
     <button onclick="groupSelected()" title="Group">Group</button>
