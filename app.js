@@ -488,7 +488,7 @@ function openTreeBuilderModal(isEditing = false) {
     </div>
     <div class="modal-row">
       <span>वरच्या व खालच्या टोकांची उंची (Stub Height):</span>
-      <input id="ftStubH" type="number" min="14" max="120" value="${stubVal}" style="width:65px">
+      <input id="ftStubH" type="number" min="3" max="140" value="${stubVal}" style="width:65px">
     </div>
     <div class="modal-row">
       <span>रेषेची जाडी (Line Thickness px):</span>
@@ -504,7 +504,7 @@ function openTreeBuilderModal(isEditing = false) {
 function saveFamilyTreeConnector(isUpdate) {
   const topBranches = Math.max(0, Math.min(10, parseInt(document.getElementById('ftTopCount').value, 10) || 0));
   const botBranches = Math.max(1, Math.min(12, parseInt(document.getElementById('ftBotCount').value, 10) || 2));
-  const stubHeight = Math.max(14, Math.min(120, parseInt(document.getElementById('ftStubH').value, 10) || 34));
+  const stubHeight = Math.max(3, Math.min(140, parseInt(document.getElementById('ftStubH').value, 10) || 12));
   const strokeWidth = Math.max(1, Math.min(6, parseInt(document.getElementById('ftThick').value, 10) || 2));
 
   pushUndo();
@@ -514,7 +514,7 @@ function saveFamilyTreeConnector(isUpdate) {
     it.botBranches = botBranches;
     it.stubHeight = stubHeight;
     it.strokeWidth = strokeWidth;
-    it.h = Math.max(it.h, stubHeight * 2 + 12);
+    it.h = Math.max(it.h, stubHeight * 2 + 4);
   } else {
     const defaultW = Math.max(220, Math.max(topBranches, botBranches) * 90);
     const obj = {
@@ -527,7 +527,7 @@ function saveFamilyTreeConnector(isUpdate) {
       x: state.marginInside + 40,
       y: state.marginTop + 70,
       w: defaultW,
-      h: stubHeight * 2 + 12,
+      h: stubHeight * 2 + 4,
       stroke: '#000000',
       z: getActiveItems().length + 4,
       layer: state.activeLayer
@@ -623,9 +623,9 @@ function nudgeBoxSize(dim, delta) {
     it.w = Math.max(40, curW + delta);
     document.getElementById('cmWidthInput').value = it.w;
   } else {
-    it.h = Math.max(16, curH + delta);
+    it.h = Math.max(10, curH + delta);
     if (it.type === 'familyTree') {
-      it.stubHeight = Math.max(12, Math.round((it.h - 10) / 2));
+      it.stubHeight = Math.max(3, Math.round((it.h - 4) / 2));
     }
     document.getElementById('cmHeightInput').value = it.h;
   }
@@ -635,7 +635,7 @@ function nudgeBoxSize(dim, delta) {
 function setBoxSizeDirect(dim, rawVal) {
   if (!selectedEl || selectedEl.item.locked) return;
   const val = parseInt(rawVal, 10);
-  if (isNaN(val) || val < 16) return;
+  if (isNaN(val) || val < 10) return;
   pushUndo();
   const it = selectedEl.item;
   if (dim === 'w') {
@@ -643,7 +643,7 @@ function setBoxSizeDirect(dim, rawVal) {
   } else {
     it.h = val;
     if (it.type === 'familyTree') {
-      it.stubHeight = Math.max(12, Math.round((it.h - 10) / 2));
+      it.stubHeight = Math.max(3, Math.round((it.h - 4) / 2));
     }
   }
   renderPage();
@@ -825,9 +825,8 @@ function updateSelectionVisuals() {
           dom.appendChild(h);
         });
 
-        /* Pull whole structure Left (from right anchor) or Right (from left anchor) with equal spacing */
         if (item.type === 'familyTree') {
-          const stubH = item.stubHeight || 34;
+          const stubH = item.stubHeight || 12;
           const leftH = document.createElement('div');
           leftH.className = 'tree-span-handle';
           leftH.style.left = '-8px';
@@ -869,9 +868,6 @@ function updateSelectionVisuals() {
   });
 }
 
-/* Uniform Left/Right Pull:
-   - Right handle pulls the entire structure rightward from its left start (equal branch spacing preserved)
-   - Left handle pulls the entire structure leftward from its right end (equal branch spacing preserved) */
 function attachTreeSpanDrag(handle, el, item, side) {
   handle.addEventListener('pointerdown', (e) => {
     if (!item || item.locked) return;
@@ -915,14 +911,14 @@ function attachTreeStubDrag(handle, el, item) {
     pushUndo();
     const sy = e.clientY;
     const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-    const origStub = item.stubHeight || 34;
+    const origStub = item.stubHeight || 12;
 
     function onMove(ev) {
       ev.preventDefault();
       const dy = Math.round((ev.clientY - sy) / zoom);
-      const nextStub = Math.max(12, Math.min(140, origStub + Math.round(dy / 2)));
+      const nextStub = Math.max(3, Math.min(140, origStub + Math.round(dy / 2)));
       item.stubHeight = nextStub;
-      item.h = nextStub * 2 + 12;
+      item.h = nextStub * 2 + 4;
       renderPage();
     }
     function onUp() {
@@ -973,13 +969,13 @@ function attach8HandleResize(handle, el, item) {
       const dy = Math.round((ev.clientY - sy) / zoom);
       if (dir.includes('e')) item.w = Math.max(24, origW + dx);
       if (dir.includes('s')) {
-        item.h = Math.max(16, origH + dy);
-        if (item.type === 'familyTree') item.stubHeight = Math.max(10, Math.round((item.h - 10) / 2));
+        item.h = Math.max(10, origH + dy);
+        if (item.type === 'familyTree') item.stubHeight = Math.max(3, Math.round((item.h - 4) / 2));
       }
       if (dir.includes('w')) { item.w = Math.max(24, origW - dx); item.x = origX + dx; }
       if (dir.includes('n')) {
-        item.h = Math.max(16, origH - dy); item.y = origY + dy;
-        if (item.type === 'familyTree') item.stubHeight = Math.max(10, Math.round((item.h - 10) / 2));
+        item.h = Math.max(10, origH - dy); item.y = origY + dy;
+        if (item.type === 'familyTree') item.stubHeight = Math.max(3, Math.round((item.h - 4) / 2));
       }
       if (item.type === 'familyTree') {
         renderPage();
@@ -1067,9 +1063,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     item.w = totalW;
     el.style.width = totalW + 'px';
 
-    const stubH = item.stubHeight || 34;
-    const barY = stubH + 4;
-    const totalH = stubH * 2 + 8;
+    const stubH = Math.max(3, item.stubHeight || 12);
+    const barY = stubH + 2;
+    const totalH = stubH * 2 + 4;
     item.h = totalH;
     el.style.height = totalH + 'px';
 
@@ -1090,10 +1086,10 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       linesSvg += `<line x1="${minBarX}" y1="${barY}" x2="${maxBarX}" y2="${barY}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
     }
     topXs.forEach(tx => {
-      linesSvg += `<line x1="${tx}" y1="4" x2="${tx}" y2="${barY}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
+      linesSvg += `<line x1="${tx}" y1="2" x2="${tx}" y2="${barY}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
     });
     botXs.forEach(bx => {
-      linesSvg += `<line x1="${bx}" y1="${barY}" x2="${bx}" y2="${totalH - 4}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
+      linesSvg += `<line x1="${bx}" y1="${barY}" x2="${bx}" y2="${totalH - 2}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
     });
 
     el.innerHTML = `<svg class="tree-svg" viewBox="0 0 ${totalW} ${totalH}">${linesSvg}</svg>`;
@@ -1392,7 +1388,7 @@ function applyDimensions() {
   if (hVal > 0) {
     selectedEl.item.h = hVal;
     if (selectedEl.item.type === 'familyTree') {
-      selectedEl.item.stubHeight = Math.max(12, Math.round((hVal - 10) / 2));
+      selectedEl.item.stubHeight = Math.max(3, Math.round((hVal - 4) / 2));
     }
   }
   renderPage();
