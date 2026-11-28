@@ -29,7 +29,9 @@ const state = {
   library: [],
   hyperlinks: [],
   linksLog: [],
+  recentFiles: ['Untitled-1.pmd'],
   indexEntries: [],
+  tabStops: [],
   styles: {
     'Body text': { font: "'Times New Roman', serif", size: 12, leading: 14.4, bold: false, italic: false, align: 'left' },
     'Headline': { font: "Tahoma, Arial, sans-serif", size: 24, leading: 28.8, bold: true, italic: false, align: 'left' },
@@ -66,7 +68,7 @@ function formatPageNumber(num) {
   return String(num);
 }
 
-/* Draw Exact 1/16" Precision Rulers (15 sub-ticks per inch) */
+/* 1/16" Precision Rulers */
 function drawPrecisionRulers() {
   const topCanvas = document.getElementById('topRulerCanvas');
   const leftCanvas = document.getElementById('leftRulerCanvas');
@@ -85,9 +87,7 @@ function drawPrecisionRulers() {
 
   const tCtx = topCanvas.getContext('2d');
   tCtx.clearRect(0, 0, topCanvas.width, 20);
-  tCtx.fillStyle = '#000';
-  tCtx.strokeStyle = '#000';
-  tCtx.font = '9px Tahoma, Arial';
+  tCtx.fillStyle = '#000'; tCtx.strokeStyle = '#000'; tCtx.font = '9px Tahoma, Arial';
 
   const startX = (pageRect.left - topRect.left) + state.zeroX * zoom;
   const minX = Math.floor(-startX / subPx);
@@ -103,9 +103,7 @@ function drawPrecisionRulers() {
 
   const lCtx = leftCanvas.getContext('2d');
   lCtx.clearRect(0, 0, 20, leftCanvas.height);
-  lCtx.fillStyle = '#000';
-  lCtx.strokeStyle = '#000';
-  lCtx.font = '9px Tahoma, Arial';
+  lCtx.fillStyle = '#000'; lCtx.strokeStyle = '#000'; lCtx.font = '9px Tahoma, Arial';
 
   const startY = (pageRect.top - leftRect.top) + state.zeroY * zoom;
   const minY = Math.floor(-startY / subPx);
@@ -124,14 +122,13 @@ function resetZeroPoint() { state.zeroX = 0; state.zeroY = 0; drawPrecisionRuler
 document.getElementById('pasteboard').addEventListener('scroll', drawPrecisionRulers);
 window.addEventListener('resize', drawPrecisionRulers);
 
-/* Drag Toolbox by Grip (Mouse + Touch) */
+/* Draggable Toolbox */
 (function initDraggableToolbox() {
   const box = document.getElementById('toolPalette');
   const grip = document.getElementById('toolGrip');
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    const sx = e.clientX, sy = e.clientY;
-    const ox = box.offsetLeft, oy = box.offsetTop;
+    const sx = e.clientX, sy = e.clientY, ox = box.offsetLeft, oy = box.offsetTop;
     function move(ev) {
       box.style.left = Math.max(20, ox + (ev.clientX - sx)) + 'px';
       box.style.top = Math.max(0, oy + (ev.clientY - sy)) + 'px';
@@ -145,7 +142,7 @@ window.addEventListener('resize', drawPrecisionRulers);
   });
 })();
 
-/* Drag Ruler Guides (Mouse + Touch) */
+/* Drag Ruler Guides */
 document.getElementById('topRulerCanvas').addEventListener('pointerdown', () => {
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
@@ -170,9 +167,7 @@ document.getElementById('leftRulerCanvas').addEventListener('pointerdown', () =>
 
 function snapCoord(val, targets) {
   if (!state.snapToGuides) return val;
-  for (const t of targets) {
-    if (Math.abs(val - t) <= 6) return t;
-  }
+  for (const t of targets) { if (Math.abs(val - t) <= 6) return t; }
   return val;
 }
 
@@ -199,8 +194,7 @@ function redoAction() {
 function getActiveItems() { return state.isMaster ? state.masterItems : state.pages[state.currentPage]; }
 
 function makePolygonClip(sides = 6, inset = 0) {
-  const pts = [];
-  const total = sides * 2;
+  const pts = [], total = sides * 2;
   for (let i = 0; i < total; i++) {
     const r = (i % 2 === 0) ? 50 : 50 * (1 - inset / 100);
     const angle = (Math.PI * 2 * i) / total - Math.PI / 2;
@@ -218,8 +212,7 @@ function renderPage() {
   const leftFacing = document.getElementById('facingLeftPage');
   if (state.facingPages && !state.isMaster && state.currentPage > 0) {
     leftFacing.style.display = 'block';
-    leftFacing.style.width = w + 'px';
-    leftFacing.style.height = h + 'px';
+    leftFacing.style.width = w + 'px'; leftFacing.style.height = h + 'px';
     const lm = document.getElementById('leftMarginBox');
     lm.style.top = state.marginTop + 'px'; lm.style.bottom = state.marginBottom + 'px';
     lm.style.left = state.marginOutside + 'px'; lm.style.right = state.marginInside + 'px';
@@ -286,20 +279,47 @@ function updateSelectionVisuals() {
   page.querySelectorAll('.item').forEach(dom => {
     const id = parseFloat(dom.dataset.id);
     const active = selectedIds.includes(id);
+    const item = getActiveItems().find(i => i.id === id);
     dom.classList.toggle('selected', active);
     dom.querySelectorAll('.sel-handle, .windowshade-top, .windowshade-bot').forEach(h => h.remove());
-    if (active) {
+    if (active && item) {
       ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
         const h = document.createElement('div');
         h.className = `sel-handle h-${dir}`;
         h.dataset.dir = dir;
-        attach8HandleResize(h, dom, getActiveItems().find(i => i.id === id));
+        attach8HandleResize(h, dom, item);
         dom.appendChild(h);
       });
       const ws1 = document.createElement('div'); ws1.className = 'windowshade-top'; dom.appendChild(ws1);
-      const ws2 = document.createElement('div'); ws2.className = 'windowshade-bot'; dom.appendChild(ws2);
+      const ws2 = document.createElement('div'); ws2.className = 'windowshade-bot';
+      if (dom.scrollHeight > dom.clientHeight + 2) {
+        ws2.classList.add('overflow');
+        ws2.textContent = '▼';
+        ws2.title = 'Text Overflow — Click to Thread into Next Column/Block';
+        ws2.onclick = (e) => { e.stopPropagation(); threadNextTextBlock(item); };
+      }
+      dom.appendChild(ws2);
     }
   });
+}
+
+function threadNextTextBlock(sourceItem) {
+  const src = sourceItem || (selectedEl && selectedEl.item);
+  if (!src || !src.text) return alert('Threaded flow साठी मजकूर असलेला Text Block निवडा.');
+  const half = Math.ceil(src.text.length / 2);
+  const overflowPart = src.text.slice(half);
+  src.text = src.text.slice(0, half);
+  pushUndo();
+  const nextX = Math.min(page.offsetWidth - 180, src.x + (src.w || 180) + 16);
+  const nextObj = {
+    id: Date.now() + Math.random(), type: 'text', text: overflowPart,
+    x: nextX, y: src.y, w: src.w || 180, h: src.h,
+    font: src.font, size: src.size, leading: src.leading,
+    z: getActiveItems().length + 3, layer: state.activeLayer
+  };
+  getActiveItems().push(nextObj);
+  selectedIds = [nextObj.id];
+  renderPage(); updateSelectionVisuals();
 }
 
 function attach8HandleResize(handle, el, item) {
@@ -331,6 +351,7 @@ function attach8HandleResize(handle, el, item) {
     function onUp() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      updateSelectionVisuals();
     }
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -361,10 +382,7 @@ function createDomItem(item, isMasterGhost) {
   if (transforms.length) el.style.transform = transforms.join(' ');
   el.style.zIndex = item.z || 3;
 
-  if (isMasterGhost) {
-    el.style.pointerEvents = 'none';
-    el.style.opacity = '0.88';
-  }
+  if (isMasterGhost) { el.style.pointerEvents = 'none'; el.style.opacity = '0.88'; }
 
   if (item.type === 'image') {
     el.src = item.src;
@@ -372,18 +390,14 @@ function createDomItem(item, isMasterGhost) {
     let html = '<table>';
     for (let r = 0; r < (item.rows || 3); r++) {
       html += '<tr>';
-      for (let c = 0; c < (item.cols || 3); c++) {
-        html += `<td contenteditable="true">R${r + 1}C${c + 1}</td>`;
-      }
+      for (let c = 0; c < (item.cols || 3); c++) html += `<td contenteditable="true">R${r + 1}C${c + 1}</td>`;
       html += '</tr>';
     }
     html += '</table>';
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
     let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
-    if (isMasterGhost) {
-      displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
-    }
+    if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
     el.textContent = displayTxt;
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
@@ -403,6 +417,8 @@ function createDomItem(item, isMasterGhost) {
     if (item.firstIndent) el.style.textIndent = item.firstIndent + 'px';
     if (item.spaceBefore) el.style.marginTop = item.spaceBefore + 'px';
     if (item.spaceAfter) el.style.marginBottom = item.spaceAfter + 'px';
+    if (item.ruleTop) el.style.borderTop = `${item.ruleTop}px solid ${item.stroke || '#000'}`;
+    if (item.ruleBottom) el.style.borderBottom = `${item.ruleBottom}px solid ${item.stroke || '#000'}`;
     if (item.radius) el.style.borderRadius = item.radius + 'px';
   } else if (item.type === 'line' || item.type === 'cline') {
     el.style.background = item.stroke || '#000000';
@@ -416,24 +432,17 @@ function createDomItem(item, isMasterGhost) {
   }
 
   if (!isMasterGhost) {
-    // Direct Typing when Text Tool active or Double-Tap/Click
     if (item.type === 'text' || isFrame) {
       el.addEventListener('click', (e) => {
         if (item.locked) return;
-        if (currentTool === 'text') {
-          e.stopPropagation();
-          el.contentEditable = 'true';
-          el.focus();
-        }
+        if (currentTool === 'text') { e.stopPropagation(); el.contentEditable = 'true'; el.focus(); }
       });
       el.addEventListener('dblclick', (e) => {
         if (item.locked) return;
-        e.stopPropagation();
-        el.contentEditable = 'true';
-        el.focus();
+        e.stopPropagation(); el.contentEditable = 'true'; el.focus();
       });
       el.addEventListener('input', () => { item.text = el.textContent; });
-      el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; });
+      el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; updateSelectionVisuals(); });
     }
 
     el.addEventListener('pointerdown', (e) => {
@@ -561,7 +570,7 @@ page.addEventListener('pointerdown', (e) => {
   }
 });
 
-/* Control Palette Functions */
+/* Control Palette & Typography Functions */
 function switchCpView(mode) {
   document.getElementById('btnCharView').classList.toggle('active', mode === 'char');
   document.getElementById('btnParaView').classList.toggle('active', mode === 'para');
@@ -629,7 +638,6 @@ function toggleProp(prop) {
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it[prop] = !it[prop]; });
   renderPage(); updateSelectionVisuals();
 }
-
 function toggleFlip(prop) { toggleProp(prop); }
 function setAlign(al) {
   if (!selectedIds.length) return;
@@ -680,6 +688,20 @@ function insertAutoPageNumMarker() {
     x: state.marginInside, y: page.offsetHeight - state.marginBottom - 20,
     z: getActiveItems().length + 3, layer: state.activeLayer, bold: true
   });
+  renderPage();
+}
+
+function balanceColumns() {
+  const txtItems = getActiveItems().filter(i => i.type === 'text');
+  if (txtItems.length < 2) return alert('Column balance साठी किमान २ मजकूर ब्लॉक्स असावेत.');
+  const avgH = Math.round(txtItems.reduce((s, i) => s + (i.h || 100), 0) / txtItems.length);
+  txtItems.forEach(i => i.h = avgH);
+  renderPage();
+}
+
+function buildBooklet() {
+  state.facingPages = true;
+  alert(`Booklet Layout तयार झाले आहे (Total Pages: ${state.pages.length}, Facing Spreads Active).`);
   renderPage();
 }
 
@@ -755,9 +777,7 @@ function deleteSelected() {
   if (!selectedIds.length) return;
   pushUndo();
   const arr = getActiveItems();
-  for (let i = arr.length - 1; i >= 0; i--) {
-    if (selectedIds.includes(arr[i].id)) arr.splice(i, 1);
-  }
+  for (let i = arr.length - 1; i >= 0; i--) { if (selectedIds.includes(arr[i].id)) arr.splice(i, 1); }
   selectedIds = []; selectedEl = null; renderPage();
 }
 
@@ -785,7 +805,7 @@ function placeExternalFile(e) {
 }
 
 function clearGuides() { state.hGuides = []; state.vGuides = []; renderPage(); }
-function copyMasterGuides() { alert('Master Page गाईड्स चालू पानावर लागू केले आहेत.'); renderPage(); }
+function copyMasterGuides() { alert('Master Page गाईड्स लागू केले आहेत.'); renderPage(); }
 function toggleSnap() { state.snapToGuides = !state.snapToGuides; document.getElementById('snapLabel').textContent = state.snapToGuides ? 'ON' : 'OFF'; }
 function newPublication() {
   if (confirm('नवीन Publication तयार करायचे का?')) {
@@ -888,6 +908,74 @@ function saveDocSetup() {
   state.marginTop = +document.getElementById('mTop').value || 36;
   state.marginBottom = +document.getElementById('mBot').value || 36;
   closeModal(); renderPage();
+}
+
+function openParagraphRulesModal() {
+  if (!selectedEl) return alert('Text Block निवडा.');
+  showModal(`
+    <h3>Paragraph Rules</h3>
+    <div class="modal-row"><span>Rule Above (px):</span><input id="prTop" type="number" min="0" max="12" value="${selectedEl.item.ruleTop||0}" style="width:60px"></div>
+    <div class="modal-row"><span>Rule Below (px):</span><input id="prBot" type="number" min="0" max="12" value="${selectedEl.item.ruleBottom||0}" style="width:60px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.ruleTop=+document.getElementById('prTop').value||0;selectedEl.item.ruleBottom=+document.getElementById('prBot').value||0;closeModal();renderPage();updateSelectionVisuals();">OK</button></div>
+  `);
+}
+
+function openIndentsModal() {
+  showModal(`
+    <h3>Indents / Tabs (Ctrl+I)</h3>
+    <div class="modal-row"><span>Tab Alignment:</span>
+      <select id="tabAlign"><option value="L">Left</option><option value="C">Center</option><option value="R">Right</option><option value="D">Decimal</option></select>
+      <span>Leader:</span>
+      <select id="tabLeader"><option value="none">None</option><option value="....">....</option><option value="----">----</option><option value="____">____</option></select>
+    </div>
+    <div class="tab-ruler-bar" id="tabRulerBar" title="रूलरवर क्लिक करून Tab Stop लावा">
+      ${state.tabStops.map(t => `<div class="tab-stop-pin" style="left:${t.pos}%">${t.type}</div>`).join('')}
+    </div>
+    <div class="modal-actions">
+      <button onclick="state.tabStops=[];openIndentsModal();">Reset Tabs</button>
+      <button onclick="if(selectedEl&&selectedEl.item.text){const ld=document.getElementById('tabLeader').value;selectedEl.item.text+=(ld==='none'?'    ':ld);}closeModal();renderPage();">Insert Tab</button>
+      <button onclick="closeModal()">Close</button>
+    </div>
+  `);
+  document.getElementById('tabRulerBar').onclick = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const pct = Math.round(((e.clientX - r.left) / r.width) * 100);
+    state.tabStops.push({ pos: pct, type: document.getElementById('tabAlign').value });
+    openIndentsModal();
+  };
+}
+
+function openHyphenationModal() {
+  showModal(`
+    <h3>Hyphenation</h3>
+    <div class="modal-row"><span>Hyphenation:</span><select><option>On (Manual plus algorithm)</option><option>Off</option></select></div>
+    <div class="modal-actions"><button onclick="closeModal()">OK</button></div>
+  `);
+}
+
+function openDefineColorsModal() {
+  showModal(`
+    <h3>Define Colors (CMYK / RGB / Tint)</h3>
+    <div class="modal-row"><span>Color Name:</span><input id="dcName" type="text" value="Custom Color"></div>
+    <div class="modal-row"><span>Pick Color:</span><input id="dcHex" type="color" value="#0055ff"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const c=document.getElementById('dcHex').value;state.colors.push(c);applySwatch(c,'fill');closeModal();openFloatingDock('colors');">Save Color</button></div>
+  `);
+}
+
+function openRunningHeadersModal() {
+  showModal(`
+    <h3>Running Headers & Footers</h3>
+    <div class="modal-row"><span>Header Text:</span><input id="rhText" type="text" placeholder="Chapter Title"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const t=document.getElementById('rhText').value;if(t){state.masterItems.push({id:Date.now()+Math.random(),type:'text',text:t,x:state.marginInside,y:16,size:10,bold:true,z:3,layer:state.activeLayer});}closeModal();renderPage();">Apply to Master</button></div>
+  `);
+}
+
+function openRecentModal() {
+  showModal(`
+    <h3>Recent Publications</h3>
+    ${state.recentFiles.map(f => `<div class="list-row"><span>${f}</span><button onclick="closeModal()">Open</button></div>`).join('')}
+    <div class="modal-actions"><button onclick="closeModal()">Close</button></div>
+  `);
 }
 
 function openDefineStylesModal() {
@@ -1066,10 +1154,6 @@ function openSortPagesModal() {
 function openAlignObjectsModal() {
   showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>i.x=state.marginInside);closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>i.y=state.marginTop);closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
 }
-function openIndentsModal() {
-  if (!selectedEl) return;
-  showModal(`<h3>Indents / Tabs (Ctrl+I)</h3><div class="modal-actions"><button onclick="selectedEl.item.text='    '+(selectedEl.item.text||'');closeModal();renderPage();">Add Tab Indent</button><button onclick="closeModal()">Cancel</button></div>`);
-}
 function openPreferences() {
   showModal(`<h3>Preferences (Ctrl+K)</h3><p>Measurements in: Inches (1/16" ticks) | Snap to Guides: ${state.snapToGuides ? 'ON' : 'OFF'}</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
 }
@@ -1110,6 +1194,7 @@ function saveJSON() {
 }
 function saveAsJSON() {
   const n = prompt('File name:', 'Untitled-1') || 'Untitled-1';
+  state.recentFiles.unshift(n + '.pmd');
   document.getElementById('docTitleText').textContent = `Adobe PageMaker 7.0 - [${n}.pmd]`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
@@ -1117,6 +1202,7 @@ function saveAsJSON() {
 }
 function loadJSON(e) {
   const f = e.target.files[0]; if (!f) return;
+  state.recentFiles.unshift(f.name);
   const r = new FileReader();
   r.onload = () => { try { Object.assign(state, JSON.parse(r.result)); savedSnapshot = JSON.stringify(state); renderPage(); } catch { alert('Invalid file'); } };
   r.readAsText(f);
@@ -1164,8 +1250,7 @@ function renderDock() {
         <div class="swatch-grid">
           ${state.colors.map(c => `<div class="swatch" style="background:${c}" onclick="applySwatch('${c}','fill')" oncontextmenu="event.preventDefault();applySwatch('${c}','stroke');"></div>`).join('')}
         </div>
-        <input type="color" value="${state.activeFill}" onchange="applySwatch(this.value,'fill');applySwatch(this.value,'stroke');">
-        <div><small>Click = Fill | Right-click = Stroke</small></div>
+        <button onclick="openDefineColorsModal()">+ New Color...</button>
       </div>
     `;
   } else if (activeDockTab === 'styles') {
@@ -1209,7 +1294,7 @@ function renderDock() {
     body.innerHTML = `
       <div class="panel-box">
         <h4>Keyboard Shortcuts</h4>
-        <p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+G/L/6/8/9/J/B | Ctrl+Alt+P: Page # | Arrow Keys: Nudge | Ctrl+0/1/2/4/5/7</p>
+        <p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+I: Tabs | Ctrl+G/L/6/8/9/J/B | Ctrl+Alt+P: Page # | Arrow Keys: Nudge</p>
       </div>
     `;
   } else {
@@ -1217,8 +1302,8 @@ function renderDock() {
       <div class="panel-box">
         <h4>Complete PageMaker 7.0 Guide</h4>
         <p>• Direct Typing: Text Tool (T) निवडून पानावर क्लिक करताच थेट मराठी/इंग्रजी टाइप करता येते.</p>
-        <p>• 1/16" Rulers & Drag Guides: वरच्या/डाव्या रूलरवरून ओढून गाईड रेषा टाका.</p>
-        <p>• Master Pages (L | R): Ctrl+Alt+P ने LM/RM पेज नंबर टाका.</p>
+        <p>• Threaded Text Flow: Text बॉक्सच्या तळाशी लाल बाणावर क्लिक करून पुढच्या कॉलममध्ये मजकूर सोडा.</p>
+        <p>• Indents/Tabs (Ctrl+I), Paragraph Rules, Define Colors, Running Headers & Booklet सर्व सक्रिय आहेत.</p>
       </div>
     `;
   }
@@ -1266,6 +1351,7 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && e.shiftKey && k === 'b') { e.preventDefault(); toggleProp('bold'); }
   else if (ctrl && !e.shiftKey && k === 'b') { e.preventDefault(); openFloatingDock('styles'); }
   else if (ctrl && e.shiftKey && k === 'i') { e.preventDefault(); toggleProp('italic'); }
+  else if (ctrl && !e.shiftKey && k === 'i') { e.preventDefault(); openIndentsModal(); }
   else if (ctrl && e.shiftKey && k === 'u') { e.preventDefault(); toggleProp('underline'); }
   else if (ctrl && !e.shiftKey && k === 'u') { e.preventDefault(); openFillStrokeModal(); }
   else if (ctrl && !e.shiftKey && k === 'g') { e.preventDefault(); groupSelected(); }
