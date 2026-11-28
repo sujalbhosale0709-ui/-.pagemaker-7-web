@@ -3,12 +3,15 @@ const state = {
   height: 842,
   orientation: 'Tall',
   doubleSided: true,
+  facingPages: true,
   marginInside: 54,
   marginOutside: 36,
   marginTop: 36,
   marginBottom: 36,
   columns: 1,
   columnGap: 12,
+  hGuides: [],
+  vGuides: [],
   autoflow: false,
   isMaster: false,
   currentPage: 0,
@@ -16,23 +19,29 @@ const state = {
   masterItems: [],
   layers: [{ name: 'Default', visible: true }],
   activeLayer: 'Default',
+  colors: ['#000000', '#ffffff', '#ff0000', '#008000', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#808080', '#c0c0c0', '#800000', '#000080'],
+  activeStroke: '#000000',
+  activeFill: '#ffffff',
   library: [],
+  hyperlinks: [],
   indexEntries: [],
   styles: {
-    'Body text': { font: "'Times New Roman', serif", size: 12, bold: false, italic: false, align: 'left' },
-    'Headline': { font: "Tahoma, Arial, sans-serif", size: 24, bold: true, italic: false, align: 'left' },
-    'Subhead 1': { font: "Tahoma, Arial, sans-serif", size: 18, bold: true, italic: false, align: 'left' },
-    'Subhead 2': { font: "Tahoma, Arial, sans-serif", size: 14, bold: true, italic: true, align: 'left' },
-    'Caption': { font: "Tahoma, Arial, sans-serif", size: 10, bold: false, italic: true, align: 'left' }
+    'Body text': { font: "'Times New Roman', serif", size: 12, leading: 16, bold: false, italic: false, align: 'left' },
+    'Headline': { font: "Tahoma, Arial, sans-serif", size: 24, leading: 30, bold: true, italic: false, align: 'left' },
+    'Subhead 1': { font: "Tahoma, Arial, sans-serif", size: 18, leading: 23, bold: true, italic: false, align: 'left' },
+    'Subhead 2': { font: "Tahoma, Arial, sans-serif", size: 14, leading: 18, bold: true, italic: true, align: 'left' },
+    'Caption': { font: "Tahoma, Arial, sans-serif", size: 10, leading: 13, bold: false, italic: true, align: 'left' },
+    'Hanging indent': { font: "'Times New Roman', serif", size: 12, leading: 16, bold: false, italic: false, align: 'left' }
   }
 };
 
-let historyStack = [];
+let undoStack = [];
+let redoStack = [];
 let savedSnapshot = JSON.stringify(state);
 let clipboardItem = null;
 let currentTool = 'pointer';
 let selectedEl = null;
-let activeDockTab = 'layers';
+let activeDockTab = 'colors';
 let allPalettesHidden = false;
 let storyMode = false;
 
@@ -41,16 +50,28 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
-function pushHistory() {
-  historyStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
-  if (historyStack.length > 35) historyStack.shift();
+function pushUndo() {
+  undoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
+  if (undoStack.length > 40) undoStack.shift();
+  redoStack = [];
 }
 
 function undoAction() {
-  if (!historyStack.length) return;
-  const prev = JSON.parse(historyStack.pop());
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
+  const prev = JSON.parse(undoStack.pop());
   state.pages = prev.pages;
   state.masterItems = prev.masterItems;
+  selectedEl = null;
+  renderPage();
+}
+
+function redoAction() {
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
+  const next = JSON.parse(redoStack.pop());
+  state.pages = next.pages;
+  state.masterItems = next.masterItems;
   selectedEl = null;
   renderPage();
 }
@@ -65,9 +86,7 @@ function makePolygonClip(sides = 6, inset = 0) {
   for (let i = 0; i < total; i++) {
     const r = (i % 2 === 0) ? 50 : 50 * (1 - inset / 100);
     const angle = (Math.PI * 2 * i) / total - Math.PI / 2;
-    const x = (50 + r * Math.cos(angle)).toFixed(1);
-    const y = (50 + r * Math.sin(angle)).toFixed(1);
-    pts.push(`${x}% ${y}%`);
+    pts.push(`${(50 + r * Math.cos(angle)).toFixed(1)}% ${(50 + r * Math.sin(angle)).toFixed(1)}%`);
   }
   return `polygon(${pts.join(', ')})`;
 }
@@ -83,7 +102,8 @@ function renderPage() {
   marginBox.style.left = state.marginInside + 'px';
   marginBox.style.right = state.marginOutside + 'px';
 
-  page.querySelectorAll('.column-guide').forEach(g => g.remove());
+  page.querySelectorAll('.column-guide, .ruler-guide-h, .ruler-guide-v').forEach(g => g.remove());
+
   if (state.columns > 1) {
     const usableW = w - state.marginInside - state.marginOutside;
     const colW = (usableW - state.columnGap * (state.columns - 1)) / state.columns;
@@ -104,27 +124,42 @@ function renderPage() {
     }
   }
 
+  state.hGuides.forEach(yPos => {
+    const hg = document.createElement('div');
+    hg.className = 'ruler-guide-h';
+    hg.style.top = yPos + 'px';
+    page.appendChild(hg);
+  });
+  state.vGuides.forEach(xPos => {
+    const vg = document.createElement('div');
+    vg.className = 'ruler-guide-v';
+    vg.style.left = xPos + 'px';
+    page.appendChild(vg);
+  });
+
   masterBanner.style.display = state.isMaster ? 'block' : 'none';
   pageNumBadge.textContent = state.isMaster ? 'LM / RM' : `${state.currentPage + 1}`;
 
   page.querySelectorAll('.item').forEach(n => n.remove());
   selectedEl = null;
 
-  const visibleLayerNames = new Set(state.layers.filter(l => l.visible).map(l => l.name));
+  const visibleLayers = new Set(state.layers.filter(l => l.visible).map(l => l.name));
 
   if (!state.isMaster) {
     state.masterItems.forEach(item => {
-      if (!visibleLayerNames.has(item.layer || 'Default')) return;
-      const el = createDomItem(item, true);
-      page.appendChild(el);
+      if (!visibleLayers.has(item.layer || 'Default')) return;
+      page.appendChild(createDomItem(item, true));
     });
   }
 
   getActiveItems().forEach(item => {
-    if (!visibleLayerNames.has(item.layer || 'Default')) return;
-    const el = createDomItem(item, false);
-    page.appendChild(el);
+    if (!visibleLayers.has(item.layer || 'Default')) return;
+    page.appendChild(createDomItem(item, false));
   });
+
+  const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
+  document.getElementById('statusBar').textContent =
+    `${state.isMaster ? 'Master Page' : 'Page ' + (state.currentPage + 1) + '/' + state.pages.length} | Tool: ${currentTool.toUpperCase()} | ${zoomPct}%`;
 
   renderPageTabs();
   renderDock();
@@ -160,14 +195,14 @@ function createDomItem(item, isMasterGhost) {
     for (let r = 0; r < (item.rows || 3); r++) {
       html += '<tr>';
       for (let c = 0; c < (item.cols || 3); c++) {
-        html += `<td contenteditable="true">Cell ${r + 1},${c + 1}</td>`;
+        html += `<td contenteditable="true">R${r + 1}C${c + 1}</td>`;
       }
       html += '</tr>';
     }
     html += '</table>';
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
-    el.textContent = item.text || (isFrame ? 'Frame (Attach Text/Graphic)' : 'मजकूर येथे लिहा');
+    el.textContent = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
     el.style.fontFamily = item.font || 'Tahoma, Arial, sans-serif';
@@ -199,7 +234,7 @@ function createDomItem(item, isMasterGhost) {
     handle.addEventListener('mousedown', (e) => {
       if (item.locked) return;
       e.stopPropagation();
-      pushHistory();
+      pushUndo();
       const startX = e.clientX, startY = e.clientY;
       const rect = el.getBoundingClientRect();
       const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
@@ -211,6 +246,8 @@ function createDomItem(item, isMasterGhost) {
         item.h = Math.max(10, Math.round(startH + (ev.clientY - startY) / zoom));
         el.style.width = item.w + 'px';
         el.style.height = item.h + 'px';
+        document.getElementById('objW').value = item.w;
+        document.getElementById('objH').value = item.h;
       }
       function onStop() {
         window.removeEventListener('mousemove', onResize);
@@ -222,22 +259,35 @@ function createDomItem(item, isMasterGhost) {
     el.appendChild(handle);
 
     el.addEventListener('mousedown', (e) => {
-      if (currentTool !== 'pointer') return;
+      if (currentTool !== 'pointer' && currentTool !== 'rotate' && currentTool !== 'crop') return;
       if (el.isContentEditable) return;
       e.stopPropagation();
       selectDomItem(el, item);
       if (item.locked) return;
 
-      pushHistory();
+      pushUndo();
       const startX = e.clientX, startY = e.clientY;
       const origX = item.x, origY = item.y;
+      const origRot = item.rotate || 0;
       const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
 
       function onMove(ev) {
-        item.x = Math.round(origX + (ev.clientX - startX) / zoom);
-        item.y = Math.round(origY + (ev.clientY - startY) / zoom);
-        el.style.left = item.x + 'px';
-        el.style.top = item.y + 'px';
+        if (currentTool === 'rotate') {
+          item.rotate = Math.round(origRot + (ev.clientX - startX));
+          el.style.transform = `rotate(${item.rotate}deg)`;
+          document.getElementById('rotateDeg').value = item.rotate;
+        } else if (currentTool === 'crop') {
+          item.w = Math.max(24, Math.round((item.w || 150) + (ev.clientX - startX) / zoom));
+          item.h = Math.max(20, Math.round((item.h || 95) + (ev.clientY - startY) / zoom));
+          el.style.overflow = 'hidden';
+          el.style.width = item.w + 'px';
+          el.style.height = item.h + 'px';
+        } else {
+          item.x = Math.round(origX + (ev.clientX - startX) / zoom);
+          item.y = Math.round(origY + (ev.clientY - startY) / zoom);
+          el.style.left = item.x + 'px';
+          el.style.top = item.y + 'px';
+        }
       }
       function onUp() {
         window.removeEventListener('mousemove', onMove);
@@ -268,7 +318,12 @@ function createDomItem(item, isMasterGhost) {
 function selectDomItem(el, item) {
   page.querySelectorAll('.item').forEach(n => n.classList.remove('selected'));
   selectedEl = el ? { el, item } : null;
-  if (el) el.classList.add('selected');
+  if (el) {
+    el.classList.add('selected');
+    document.getElementById('objW').value = item.w || '';
+    document.getElementById('objH').value = item.h || '';
+    document.getElementById('rotateDeg').value = item.rotate || 0;
+  }
 }
 
 document.querySelectorAll('.tool-btn').forEach(btn => {
@@ -276,12 +331,14 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
     document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentTool = btn.dataset.tool;
+    document.getElementById('cpModeBadge').textContent = currentTool === 'text' ? 'TEXT' : 'OBJ';
+    renderPage();
   });
 });
 
 page.addEventListener('mousedown', (e) => {
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
-  if (currentTool === 'pointer' || currentTool === 'hand') {
+  if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop') {
     selectDomItem(null, null);
     return;
   }
@@ -290,7 +347,7 @@ page.addEventListener('mousedown', (e) => {
     return;
   }
 
-  pushHistory();
+  pushUndo();
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   const x = Math.round((e.clientX - rect.left) / zoom);
@@ -300,10 +357,12 @@ page.addEventListener('mousedown', (e) => {
     id: Date.now() + Math.random(),
     type: currentTool,
     x, y,
+    w: currentTool === 'cline' ? 200 : undefined,
+    h: currentTool === 'cline' ? 2 : undefined,
     z: getActiveItems().length + 3,
     layer: state.activeLayer,
-    stroke: document.getElementById('strokeColor').value,
-    fill: document.getElementById('fillColor').value,
+    stroke: state.activeStroke,
+    fill: state.activeFill,
     font: document.getElementById('fontFamily').value,
     size: parseInt(document.getElementById('fontSize').value, 10) || 14,
     leading: parseInt(document.getElementById('lineLeading').value, 10) || 18,
@@ -322,55 +381,10 @@ page.addEventListener('mousedown', (e) => {
   document.querySelector('.tool-btn[data-tool="pointer"]').click();
 });
 
-function placeExternalFile(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  if (file.type.startsWith('image/')) {
-    reader.onload = () => {
-      pushHistory();
-      getActiveItems().push({
-        id: Date.now() + Math.random(),
-        type: 'image',
-        src: reader.result,
-        x: state.marginInside + 10,
-        y: state.marginTop + 10,
-        w: 180,
-        h: 130,
-        z: getActiveItems().length + 3,
-        layer: state.activeLayer
-      });
-      renderPage();
-    };
-    reader.readAsDataURL(file);
-  } else {
-    reader.onload = () => {
-      pushHistory();
-      getActiveItems().push({
-        id: Date.now() + Math.random(),
-        type: 'text',
-        text: reader.result.slice(0, 1500),
-        x: state.marginInside + 10,
-        y: state.marginTop + 10,
-        w: 360,
-        z: getActiveItems().length + 3,
-        layer: state.activeLayer,
-        font: "'Times New Roman', serif",
-        size: 13
-      });
-      renderPage();
-    };
-    reader.readAsText(file);
-  }
-  e.target.value = '';
-}
-
 function applyFormat() {
   if (!selectedEl || selectedEl.item.locked) return;
-  pushHistory();
+  pushUndo();
   const it = selectedEl.item;
-  it.stroke = document.getElementById('strokeColor').value;
-  it.fill = document.getElementById('fillColor').value;
   it.font = document.getElementById('fontFamily').value;
   it.size = parseInt(document.getElementById('fontSize').value, 10) || 14;
   it.leading = parseInt(document.getElementById('lineLeading').value, 10) || 18;
@@ -379,16 +393,31 @@ function applyFormat() {
   renderPage();
 }
 
-function toggleStyleProp(prop) {
+function applyDimensions() {
+  if (!selectedEl || selectedEl.item.locked) return;
+  pushUndo();
+  const wVal = parseInt(document.getElementById('objW').value, 10);
+  const hVal = parseInt(document.getElementById('objH').value, 10);
+  if (wVal > 0) selectedEl.item.w = wVal;
+  if (hVal > 0) selectedEl.item.h = hVal;
+  renderPage();
+}
+
+function toggleProp(prop) {
   if (!selectedEl) return;
-  pushHistory();
+  pushUndo();
   selectedEl.item[prop] = !selectedEl.item[prop];
   renderPage();
 }
 
-function resetNormalType() {
+function setAlign(al) {
+  document.getElementById('textAlign').value = al;
+  applyFormat();
+}
+
+function resetTypeStyle() {
   if (!selectedEl) return;
-  pushHistory();
+  pushUndo();
   Object.assign(selectedEl.item, { bold: false, italic: false, underline: false, strike: false, reverse: false, allcaps: false });
   renderPage();
 }
@@ -397,32 +426,30 @@ function applyParagraphStyle() {
   if (!selectedEl) return;
   const st = state.styles[document.getElementById('stylePreset').value];
   if (!st) return;
-  pushHistory();
+  pushUndo();
   Object.assign(selectedEl.item, st);
   renderPage();
 }
 
-function applyBulletsOrNumbers(mode) {
+function applyList(mode) {
   if (!selectedEl || !selectedEl.item.text) return;
-  pushHistory();
-  const lines = selectedEl.item.text.split('\n');
-  selectedEl.item.text = lines.map((line, i) => mode === 'bullet' ? `• ${line}` : `${i + 1}. ${line}`).join('\n');
+  pushUndo();
+  selectedEl.item.text = selectedEl.item.text.split('\n').map((line, i) => mode === 'bullet' ? `• ${line}` : `${i + 1}. ${line}`).join('\n');
   renderPage();
 }
 
 function applyDropCap() {
   if (!selectedEl || !selectedEl.item.text) return;
-  pushHistory();
-  selectedEl.item.size = (selectedEl.item.size || 14) + 6;
+  pushUndo();
+  selectedEl.item.size = (selectedEl.item.size || 14) + 8;
   selectedEl.item.bold = true;
   renderPage();
 }
 
 function arrangeItem(dir) {
   if (!selectedEl) return;
-  pushHistory();
-  const items = getActiveItems();
-  const zVals = items.map(i => i.z || 3);
+  pushUndo();
+  const zVals = getActiveItems().map(i => i.z || 3);
   if (dir === 'front') selectedEl.item.z = Math.max(3, ...zVals) + 1;
   else if (dir === 'back') selectedEl.item.z = 2;
   else if (dir === 'forward') selectedEl.item.z = (selectedEl.item.z || 3) + 1;
@@ -430,80 +457,32 @@ function arrangeItem(dir) {
   renderPage();
 }
 
-function toggleLock() {
-  if (!selectedEl) return;
-  selectedEl.item.locked = !selectedEl.item.locked;
-  renderPage();
-}
-
-function toggleNonPrinting() {
-  if (!selectedEl) return;
-  selectedEl.item.nonprinting = !selectedEl.item.nonprinting;
-  renderPage();
-}
-
-function removeTransformations() {
-  if (!selectedEl) return;
-  selectedEl.item.rotate = 0;
-  renderPage();
-}
-
-function maskSelected() {
-  if (!selectedEl) return;
-  selectedEl.item.masked = true;
-  renderPage();
-}
-
-function unmaskSelected() {
-  if (!selectedEl) return;
-  selectedEl.item.masked = false;
-  renderPage();
-}
-
-function groupSelected() {
-  if (!selectedEl) return;
-  selectedEl.item.grouped = true;
-  document.getElementById('statusInfo').textContent = 'Object Grouped';
-}
-
-function ungroupSelected() {
-  if (!selectedEl) return;
-  selectedEl.item.grouped = false;
-  document.getElementById('statusInfo').textContent = 'Object Ungrouped';
-}
-
-function attachContentToFrame() {
-  if (!selectedEl) return;
-  selectedEl.item.isFrame = true;
-  renderPage();
-}
-
-function separateFrameContent() {
-  if (!selectedEl) return;
-  selectedEl.item.isFrame = false;
-  renderPage();
-}
+function toggleLock() { if (selectedEl) { selectedEl.item.locked = !selectedEl.item.locked; renderPage(); } }
+function toggleNonPrinting() { if (selectedEl) { selectedEl.item.nonprinting = !selectedEl.item.nonprinting; renderPage(); } }
+function removeTransformations() { if (selectedEl) { selectedEl.item.rotate = 0; renderPage(); } }
+function maskSelected() { if (selectedEl) { selectedEl.item.masked = true; renderPage(); } }
+function unmaskSelected() { if (selectedEl) { selectedEl.item.masked = false; renderPage(); } }
+function groupSelected() { if (selectedEl) { selectedEl.item.grouped = true; } }
+function ungroupSelected() { if (selectedEl) { selectedEl.item.grouped = false; } }
+function attachToFrame() { if (selectedEl) { selectedEl.item.isFrame = true; renderPage(); } }
+function separateFrame() { if (selectedEl) { selectedEl.item.isFrame = false; renderPage(); } }
 
 function cutItem() { copyItem(); deleteSelected(); }
 function copyItem() { if (selectedEl) clipboardItem = JSON.parse(JSON.stringify(selectedEl.item)); }
 function pasteItem() {
   if (!clipboardItem) return;
-  pushHistory();
+  pushUndo();
   const c = JSON.parse(JSON.stringify(clipboardItem));
   c.id = Date.now() + Math.random();
   c.x += 18; c.y += 18;
   getActiveItems().push(c);
   renderPage();
 }
-
-function selectAllItems() {
-  page.querySelectorAll('.item').forEach(n => n.classList.add('selected'));
-}
+function selectAllItems() { page.querySelectorAll('.item').forEach(n => n.classList.add('selected')); }
 function deselectAllItems() { selectDomItem(null, null); }
-
 function deleteSelected() {
   if (!selectedEl) return;
-  pushHistory();
+  pushUndo();
   const arr = getActiveItems();
   const idx = arr.findIndex(i => i.id === selectedEl.item.id);
   if (idx > -1) arr.splice(idx, 1);
@@ -511,301 +490,53 @@ function deleteSelected() {
   renderPage();
 }
 
-/* Modals for PDF Dialog Boxes */
-function showModal(html) {
-  document.getElementById('modalContent').innerHTML = html;
-  document.getElementById('universalModal').style.display = 'flex';
-}
-function closeModal() { document.getElementById('universalModal').style.display = 'none'; }
-
-function openDocSetup() {
-  showModal(`
-    <h3>Document Setup (Shift+Ctrl+P)</h3>
-    <div class="modal-row"><span>Page Size:</span>
-      <select id="mSize" onchange="document.getElementById('mW').value=this.value==='a4'?595:612;document.getElementById('mH').value=this.value==='a4'?842:792;">
-        <option value="a4">A4 (595 x 842)</option>
-        <option value="letter">Letter (612 x 792)</option>
-      </select>
-    </div>
-    <div class="modal-row"><span>Dimensions:</span>
-      <span><input id="mW" type="number" value="${state.width}" style="width:65px"> x <input id="mH" type="number" value="${state.height}" style="width:65px"></span>
-    </div>
-    <div class="modal-row"><span>Orientation:</span>
-      <select id="mOrient">
-        <option value="Tall" ${state.orientation==='Tall'?'selected':''}>Tall</option>
-        <option value="Wide" ${state.orientation==='Wide'?'selected':''}>Wide</option>
-      </select>
-    </div>
-    <div class="modal-row"><span>Margins (Inside / Outside):</span>
-      <span><input id="mIn" type="number" value="${state.marginInside}" style="width:55px"> / <input id="mOut" type="number" value="${state.marginOutside}" style="width:55px"></span>
-    </div>
-    <div class="modal-row"><span>Margins (Top / Bottom):</span>
-      <span><input id="mTop" type="number" value="${state.marginTop}" style="width:55px"> / <input id="mBot" type="number" value="${state.marginBottom}" style="width:55px"></span>
-    </div>
-    <div class="modal-actions">
-      <button onclick="closeModal()">Cancel</button>
-      <button onclick="saveDocSetup()">OK</button>
-    </div>
-  `);
-}
-function saveDocSetup() {
-  state.width = +document.getElementById('mW').value || 595;
-  state.height = +document.getElementById('mH').value || 842;
-  state.orientation = document.getElementById('mOrient').value;
-  state.marginInside = +document.getElementById('mIn').value || 36;
-  state.marginOutside = +document.getElementById('mOut').value || 36;
-  state.marginTop = +document.getElementById('mTop').value || 36;
-  state.marginBottom = +document.getElementById('mBot').value || 36;
-  closeModal(); renderPage();
-}
-
-function openColumnGuide() {
-  showModal(`
-    <h3>Column Guides</h3>
-    <div class="modal-row"><span>Number of columns:</span><input id="mCols" type="number" min="1" max="8" value="${state.columns}" style="width:70px"></div>
-    <div class="modal-row"><span>Space between columns (px):</span><input id="mGap" type="number" min="0" max="60" value="${state.columnGap}" style="width:70px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('mCols').value||1;state.columnGap=+document.getElementById('mGap').value||12;closeModal();renderPage();">OK</button></div>
-  `);
-}
-
-function openPolygonModal() {
-  if (!selectedEl) return;
-  showModal(`
-    <h3>Polygon Settings</h3>
-    <div class="modal-row"><span>Number of sides:</span><input id="pSides" type="number" min="3" max="20" value="${selectedEl.item.sides||6}" style="width:70px"></div>
-    <div class="modal-row"><span>Star inset (%):</span><input id="pInset" type="number" min="0" max="80" value="${selectedEl.item.inset||0}" style="width:70px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.sides=+document.getElementById('pSides').value||6;selectedEl.item.inset=+document.getElementById('pInset').value||0;closeModal();renderPage();">OK</button></div>
-  `);
-}
-
-function openRoundedModal() {
-  if (!selectedEl) return;
-  showModal(`
-    <h3>Rounded Corners</h3>
-    <div class="modal-row"><span>Corner Radius (px):</span><input id="rVal" type="number" min="0" max="80" value="${selectedEl.item.radius||12}" style="width:70px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.radius=+document.getElementById('rVal').value||0;closeModal();renderPage();">OK</button></div>
-  `);
-}
-
-function openTextWrapModal() {
-  if (!selectedEl) return;
-  showModal(`
-    <h3>Text Wrap (Ctrl+Alt+E)</h3>
-    <div class="modal-row"><span>Wrap Option:</span>
-      <select id="twOpt"><option value="true">Rectangular Wrap</option><option value="false">No Wrap</option></select>
-    </div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.textWrap=document.getElementById('twOpt').value==='true';closeModal();renderPage();">OK</button></div>
-  `);
-}
-
-function openFillStrokeModal() {
-  if (!selectedEl) return;
-  showModal(`
-    <h3>Fill and Stroke (Ctrl+U)</h3>
-    <div class="modal-row"><span>Fill Color:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div>
-    <div class="modal-row"><span>Stroke Color:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>
-  `);
-}
-
-function openPasteMultiple() {
-  if (!clipboardItem) return alert('आधी कोणताही ऑब्जेक्ट Copy (Ctrl+C) करा.');
-  showModal(`
-    <h3>Paste Multiple</h3>
-    <div class="modal-row"><span>Paste copies:</span><input id="pmCount" type="number" min="1" max="20" value="3" style="width:65px"></div>
-    <div class="modal-row"><span>Horizontal offset (px):</span><input id="pmX" type="number" value="20" style="width:65px"></div>
-    <div class="modal-row"><span>Vertical offset (px):</span><input id="pmY" type="number" value="20" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runPasteMultiple()">OK</button></div>
-  `);
-}
-function runPasteMultiple() {
-  const n = +document.getElementById('pmCount').value || 1;
-  const dx = +document.getElementById('pmX').value || 20;
-  const dy = +document.getElementById('pmY').value || 20;
-  pushHistory();
-  for (let i = 1; i <= n; i++) {
-    const c = JSON.parse(JSON.stringify(clipboardItem));
-    c.id = Date.now() + Math.random();
-    c.x += dx * i; c.y += dy * i;
-    getActiveItems().push(c);
-  }
-  closeModal(); renderPage();
-}
-
-function openTableModal() {
-  showModal(`
-    <h3>Insert Adobe Table</h3>
-    <div class="modal-row"><span>Rows:</span><input id="tbRows" type="number" min="1" max="15" value="3" style="width:65px"></div>
-    <div class="modal-row"><span>Columns:</span><input id="tbCols" type="number" min="1" max="10" value="3" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="insertTableObj()">OK</button></div>
-  `);
-}
-function insertTableObj() {
-  pushHistory();
-  getActiveItems().push({
-    id: Date.now() + Math.random(),
-    type: 'table',
-    rows: +document.getElementById('tbRows').value || 3,
-    cols: +document.getElementById('tbCols').value || 3,
-    x: state.marginInside + 15, y: state.marginTop + 15, w: 320, h: 120,
-    z: getActiveItems().length + 3, layer: state.activeLayer
-  });
-  closeModal(); renderPage();
-}
-
-function openInsertPagesModal() {
-  showModal(`
-    <h3>Insert Pages</h3>
-    <div class="modal-row"><span>Insert pages:</span><input id="insCnt" type="number" min="1" max="20" value="2" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const c=+document.getElementById('insCnt').value||1;for(let i=0;i<c;i++)state.pages.push([]);closeModal();renderPage();">Insert</button></div>
-  `);
-}
-
-function openRemovePagesModal() {
-  showModal(`
-    <h3>Remove Pages</h3>
-    <div class="modal-row"><span>From page:</span><input id="rmFrom" type="number" min="1" max="${state.pages.length}" value="${state.currentPage+1}" style="width:65px"></div>
-    <div class="modal-row"><span>Through page:</span><input id="rmTo" type="number" min="1" max="${state.pages.length}" value="${state.currentPage+1}" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runRemoveRange()">OK</button></div>
-  `);
-}
-function runRemoveRange() {
-  const f = Math.max(1, +document.getElementById('rmFrom').value);
-  const t = Math.min(state.pages.length, +document.getElementById('rmTo').value);
-  if (state.pages.length - (t - f + 1) >= 1) {
-    state.pages.splice(f - 1, t - f + 1);
-    state.currentPage = 0;
-  }
-  closeModal(); renderPage();
-}
-
-function openSortPagesModal() {
-  showModal(`
-    <h3>Sort Pages</h3>
-    <p>सध्याची एकूण पाने: ${state.pages.length}</p>
-    <div class="modal-actions"><button onclick="state.pages.reverse();closeModal();renderPage();">Reverse Order</button><button onclick="closeModal()">OK</button></div>
-  `);
-}
-
-function openAlignModal() {
-  showModal(`
-    <h3>Align Objects (Shift+Ctrl+E)</h3>
-    <div class="modal-actions">
-      <button onclick="getActiveItems().forEach(i=>i.x=state.marginInside);closeModal();renderPage();">Align Left</button>
-      <button onclick="getActiveItems().forEach(i=>i.y=state.marginTop);closeModal();renderPage();">Align Top</button>
-      <button onclick="closeModal()">Cancel</button>
-    </div>
-  `);
-}
-
-function openIndentsModal() {
-  if (!selectedEl) return;
-  showModal(`
-    <h3>Indents / Tabs (Ctrl+I)</h3>
-    <div class="modal-row"><span>Left Indent (px):</span><input id="indVal" type="number" value="24" style="width:70px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.text='    '+(selectedEl.item.text||'');closeModal();renderPage();">Apply</button></div>
-  `);
-}
-
-function openDefineStylesModal() {
-  showModal(`
-    <h3>Define Styles (Ctrl+3)</h3>
-    <p>उपलब्ध स्टाईल्स: Body text, Headline, Subhead 1, Subhead 2, Caption (Control Palette मधून निवडा).</p>
-    <div class="modal-actions"><button onclick="closeModal()">OK</button></div>
-  `);
-}
-
-function openFindChangeModal() {
-  showModal(`
-    <h3>Find / Change (Ctrl+F / Ctrl+H)</h3>
-    <div class="modal-row"><span>Find what:</span><input id="fWord" type="text"></div>
-    <div class="modal-row"><span>Change to:</span><input id="rWord" type="text"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runFindReplace()">Change All</button></div>
-  `);
-}
-function runFindReplace() {
-  const fw = document.getElementById('fWord').value;
-  const rw = document.getElementById('rWord').value;
-  if (fw) {
-    state.pages.forEach(p => p.forEach(it => { if (it.text) it.text = it.text.split(fw).join(rw); }));
-  }
-  closeModal(); renderPage();
-}
-
-function openPrintModal() {
-  showModal(`
-    <h3>Print Document (Ctrl+P)</h3>
-    <div class="modal-row"><span>Printer:</span><span>Default / Save as PDF</span></div>
-    <div class="modal-row"><span>Copies:</span><input type="number" value="1" min="1" style="width:60px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>
-  `);
-}
-
-/* Utilities: TOC, Index, Word Counter, Story View */
-function runWordCounter() {
-  let words = 0;
-  state.pages.forEach(p => p.forEach(it => {
-    if (it.text) words += it.text.trim().split(/\s+/).filter(Boolean).length;
-  }));
-  alert(`Total Words in Publication: ${words}`);
-}
-
-function addIndexEntry() {
-  if (!selectedEl || !selectedEl.item.text) return alert('आधी कोणताही टेक्स्ट बॉक्स निवडा.');
-  state.indexEntries.push({ topic: selectedEl.item.text.slice(0, 28), page: state.currentPage + 1 });
-  alert('Index Entry जोडली गेली!');
-}
-
-function createIndexBlock() {
-  const list = state.indexEntries.length
-    ? state.indexEntries.map(e => `${e.topic} ........ ${e.page}`).join('\n')
-    : 'No Index Entries added yet.';
-  pushHistory();
-  getActiveItems().push({
-    id: Date.now() + Math.random(), type: 'text',
-    text: `INDEX\n${list}`, x: state.marginInside, y: state.marginTop,
-    z: getActiveItems().length + 3, layer: state.activeLayer, bold: true
-  });
-  renderPage();
-}
-
-function createTOCBlock() {
-  const lines = [];
-  state.pages.forEach((p, idx) => {
-    p.filter(it => it.type === 'text').forEach(it => {
-      lines.push(`${it.text.split('\n')[0].slice(0, 32)} ........ Page ${idx + 1}`);
-    });
-  });
-  pushHistory();
-  getActiveItems().push({
-    id: Date.now() + Math.random(), type: 'text',
-    text: `CONTENTS\n${lines.join('\n') || 'Empty Publication'}`,
-    x: state.marginInside, y: state.marginTop,
-    z: getActiveItems().length + 3, layer: state.activeLayer
-  });
-  renderPage();
-}
-
-function toggleStoryView() {
-  storyMode = !storyMode;
-  const se = document.getElementById('storyEditor');
-  const pb = document.getElementById('pasteboard');
-  const ta = document.getElementById('storyTextarea');
-  if (storyMode) {
-    ta.value = getActiveItems().filter(i => i.type === 'text').map(i => i.text).join('\n---\n');
-    se.style.display = 'flex';
-    pb.style.display = 'none';
+function placeExternalFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  if (file.type.startsWith('image/')) {
+    reader.onload = () => {
+      pushUndo();
+      getActiveItems().push({
+        id: Date.now() + Math.random(), type: 'image', src: reader.result,
+        x: state.marginInside + 10, y: state.marginTop + 10, w: 180, h: 130,
+        z: getActiveItems().length + 3, layer: state.activeLayer
+      });
+      renderPage();
+    };
+    reader.readAsDataURL(file);
   } else {
-    const parts = ta.value.split('\n---\n');
-    const textObjs = getActiveItems().filter(i => i.type === 'text');
-    parts.forEach((txt, idx) => { if (textObjs[idx]) textObjs[idx].text = txt; });
-    se.style.display = 'none';
-    pb.style.display = 'flex';
-    renderPage();
+    reader.onload = () => {
+      pushUndo();
+      getActiveItems().push({
+        id: Date.now() + Math.random(), type: 'text', text: reader.result.slice(0, 2000),
+        x: state.marginInside + 10, y: state.marginTop + 10, w: 380,
+        z: getActiveItems().length + 3, layer: state.activeLayer
+      });
+      renderPage();
+    };
+    reader.readAsText(file);
   }
+  e.target.value = '';
 }
 
-/* Page Navigation & Master */
+/* Guides & Pages */
+function addHorizontalGuide() {
+  const y = +prompt('Horizontal Guide position (px):', state.marginTop + 40);
+  if (y > 0) { state.hGuides.push(y); renderPage(); }
+}
+function addVerticalGuide() {
+  const x = +prompt('Vertical Guide position (px):', state.marginInside + 40);
+  if (x > 0) { state.vGuides.push(x); renderPage(); }
+}
+function clearGuides() { state.hGuides = []; state.vGuides = []; renderPage(); }
+
+function newPublication() {
+  if (confirm('नवीन Publication तयार करायचे का?')) {
+    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false;
+    openDocSetup();
+  }
+}
 function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; renderPage(); }
 function removeCurrentPage() {
   if (state.isMaster || state.pages.length <= 1) return;
@@ -822,9 +553,8 @@ function goToPagePrompt() {
 function switchToMaster() { state.isMaster = !state.isMaster; renderPage(); }
 function toggleAutoflow() {
   state.autoflow = !state.autoflow;
-  document.getElementById('autoflowState').textContent = state.autoflow ? 'ON' : 'OFF';
+  document.getElementById('autoflowLabel').textContent = state.autoflow ? 'ON' : 'OFF';
 }
-
 function renderPageTabs() {
   const wrap = document.getElementById('pageTabs');
   wrap.innerHTML = '';
@@ -841,56 +571,231 @@ function setZoom(val) {
   const z = Math.min(4, Math.max(0.25, parseFloat(val) || 1));
   document.getElementById('zoomSelect').value = String(z);
   document.getElementById('pageStage').style.transform = `scale(${z})`;
+  renderPage();
 }
 function zoomStep(delta) {
   const cur = parseFloat(document.getElementById('zoomSelect').value) || 1;
   setZoom(cur + delta);
 }
 
-/* Save / Open / Revert / Close */
-function saveJSON() {
-  savedSnapshot = JSON.stringify(state);
-  const blob = new Blob([savedSnapshot], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'pagemaker7-publication.json';
-  a.click();
+/* Modals */
+function showModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('universalModal').style.display = 'flex';
 }
-function saveAsJSON() {
-  const name = prompt('Save As file name:', 'my-publication') || 'my-publication';
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name + '.json';
-  a.click();
+function closeModal() { document.getElementById('universalModal').style.display = 'none'; }
+
+function openDocSetup() {
+  showModal(`
+    <h3>Document Setup</h3>
+    <div class="modal-row"><span>Page Size:</span>
+      <select onchange="document.getElementById('mW').value=this.value==='a4'?595:612;document.getElementById('mH').value=this.value==='a4'?842:792;">
+        <option value="a4">A4 (595 x 842)</option>
+        <option value="letter">Letter (612 x 792)</option>
+      </select>
+    </div>
+    <div class="modal-row"><span>Dimensions:</span><span><input id="mW" type="number" value="${state.width}" style="width:65px"> x <input id="mH" type="number" value="${state.height}" style="width:65px"></span></div>
+    <div class="modal-row"><span>Orientation:</span>
+      <select id="mOrient"><option value="Tall" ${state.orientation==='Tall'?'selected':''}>Tall</option><option value="Wide" ${state.orientation==='Wide'?'selected':''}>Wide</option></select>
+    </div>
+    <div class="modal-row"><span>Inside / Outside Margin:</span><span><input id="mIn" type="number" value="${state.marginInside}" style="width:55px"> / <input id="mOut" type="number" value="${state.marginOutside}" style="width:55px"></span></div>
+    <div class="modal-row"><span>Top / Bottom Margin:</span><span><input id="mTop" type="number" value="${state.marginTop}" style="width:55px"> / <input id="mBot" type="number" value="${state.marginBottom}" style="width:55px"></span></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="saveDocSetup()">OK</button></div>
+  `);
 }
-function loadJSON(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const r = new FileReader();
-  r.onload = () => {
-    try { Object.assign(state, JSON.parse(r.result)); savedSnapshot = JSON.stringify(state); renderPage(); }
-    catch { alert('Invalid file'); }
-  };
-  r.readAsText(file);
+function saveDocSetup() {
+  state.width = +document.getElementById('mW').value || 595;
+  state.height = +document.getElementById('mH').value || 842;
+  state.orientation = document.getElementById('mOrient').value;
+  state.marginInside = +document.getElementById('mIn').value || 36;
+  state.marginOutside = +document.getElementById('mOut').value || 36;
+  state.marginTop = +document.getElementById('mTop').value || 36;
+  state.marginBottom = +document.getElementById('mBot').value || 36;
+  closeModal(); renderPage();
 }
-function revertPublication() { Object.assign(state, JSON.parse(savedSnapshot)); renderPage(); }
-function closePublication() {
-  if (confirm('सध्याचे पान बंद करून नवीन कोरे पान उघडायचे का?')) {
-    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; renderPage();
+
+function openColumnGuide() {
+  showModal(`
+    <h3>Column Guides</h3>
+    <div class="modal-row"><span>Columns:</span><input id="mCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div>
+    <div class="modal-row"><span>Space between columns:</span><input id="mGap" type="number" min="0" max="60" value="${state.columnGap}" style="width:65px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('mCols').value||1;state.columnGap=+document.getElementById('mGap').value||12;closeModal();renderPage();">OK</button></div>
+  `);
+}
+
+function openPolygonModal() {
+  if (!selectedEl) return;
+  showModal(`
+    <h3>Polygon Settings</h3>
+    <div class="modal-row"><span>Number of sides:</span><input id="pSides" type="number" min="3" max="24" value="${selectedEl.item.sides||6}" style="width:65px"></div>
+    <div class="modal-row"><span>Star inset (%):</span><input id="pInset" type="number" min="0" max="80" value="${selectedEl.item.inset||0}" style="width:65px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.sides=+document.getElementById('pSides').value||6;selectedEl.item.inset=+document.getElementById('pInset').value||0;closeModal();renderPage();">OK</button></div>
+  `);
+}
+
+function openRoundedModal() {
+  if (!selectedEl) return;
+  showModal(`
+    <h3>Rounded Corners</h3>
+    <div class="modal-row"><span>Corner Radius (px):</span><input id="rVal" type="number" min="0" max="90" value="${selectedEl.item.radius||12}" style="width:65px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.radius=+document.getElementById('rVal').value||0;closeModal();renderPage();">OK</button></div>
+  `);
+}
+
+function openTextWrapModal() {
+  if (!selectedEl) return;
+  showModal(`
+    <h3>Text Wrap</h3>
+    <div class="modal-row"><span>Wrap Option:</span><select id="twOpt"><option value="true">Wrap around object</option><option value="false">No wrap</option></select></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.textWrap=document.getElementById('twOpt').value==='true';closeModal();renderPage();">OK</button></div>
+  `);
+}
+
+function openFillStrokeModal() {
+  if (!selectedEl) return;
+  showModal(`
+    <h3>Fill and Stroke</h3>
+    <div class="modal-row"><span>Fill:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div>
+    <div class="modal-row"><span>Stroke:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>
+  `);
+}
+
+function openPasteMultiple() {
+  if (!clipboardItem) return alert('आधी ऑब्जेक्ट Copy करा.');
+  showModal(`
+    <h3>Paste Multiple</h3>
+    <div class="modal-row"><span>Copies:</span><input id="pmN" type="number" min="1" max="20" value="3" style="width:65px"></div>
+    <div class="modal-row"><span>Horizontal offset:</span><input id="pmX" type="number" value="20" style="width:65px"></div>
+    <div class="modal-row"><span>Vertical offset:</span><input id="pmY" type="number" value="20" style="width:65px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runPasteMult()">OK</button></div>
+  `);
+}
+function runPasteMult() {
+  const n = +document.getElementById('pmN').value || 1;
+  const dx = +document.getElementById('pmX').value || 20;
+  const dy = +document.getElementById('pmY').value || 20;
+  pushUndo();
+  for (let i = 1; i <= n; i++) {
+    const c = JSON.parse(JSON.stringify(clipboardItem));
+    c.id = Date.now() + Math.random(); c.x += dx * i; c.y += dy * i;
+    getActiveItems().push(c);
+  }
+  closeModal(); renderPage();
+}
+
+function openTableModal() {
+  showModal(`
+    <h3>Insert Adobe Table</h3>
+    <div class="modal-row"><span>Rows:</span><input id="tbR" type="number" min="1" max="15" value="3" style="width:65px"></div>
+    <div class="modal-row"><span>Columns:</span><input id="tbC" type="number" min="1" max="10" value="3" style="width:65px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="pushUndo();getActiveItems().push({id:Date.now()+Math.random(),type:'table',rows:+document.getElementById('tbR').value||3,cols:+document.getElementById('tbC').value||3,x:state.marginInside+10,y:state.marginTop+10,w:320,h:120,z:getActiveItems().length+3,layer:state.activeLayer});closeModal();renderPage();">OK</button></div>
+  `);
+}
+
+function openInsertPagesModal() {
+  showModal(`<h3>Insert Pages</h3><div class="modal-row"><span>Pages:</span><input id="insN" type="number" min="1" max="20" value="1" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const n=+document.getElementById('insN').value||1;for(let i=0;i<n;i++)state.pages.push([]);closeModal();renderPage();">Insert</button></div>`);
+}
+function openRemovePagesModal() {
+  showModal(`<h3>Remove Pages</h3><div class="modal-row"><span>From:</span><input id="rmF" type="number" value="1" style="width:55px"><span>Through:</span><input id="rmT" type="number" value="1" style="width:55px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const f=Math.max(1,+document.getElementById('rmF').value),t=Math.min(state.pages.length,+document.getElementById('rmT').value);if(state.pages.length-(t-f+1)>=1){state.pages.splice(f-1,t-f+1);state.currentPage=0;}closeModal();renderPage();">OK</button></div>`);
+}
+function openSortPagesModal() {
+  showModal(`<h3>Sort Pages</h3><p>Total Pages: ${state.pages.length}</p><div class="modal-actions"><button onclick="state.pages.reverse();closeModal();renderPage();">Reverse Pages</button><button onclick="closeModal()">OK</button></div>`);
+}
+function openAlignObjectsModal() {
+  showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>i.x=state.marginInside);closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>i.y=state.marginTop);closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
+}
+function openIndentsModal() {
+  if (!selectedEl) return;
+  showModal(`<h3>Indents / Tabs</h3><div class="modal-actions"><button onclick="selectedEl.item.text='    '+(selectedEl.item.text||'');closeModal();renderPage();">Add Tab Indent</button><button onclick="closeModal()">Cancel</button></div>`);
+}
+function openDefineStylesModal() {
+  showModal(`<h3>Define Styles</h3><p>Body text, Headline, Subhead 1, Subhead 2, Caption, Hanging indent हे स्टाईल्स Control Palette व Styles पॅलेटमधून वापरता येतात.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
+}
+function openPreferences() {
+  showModal(`<h3>General Preferences</h3><p>Measurement: Inches / Pixels | Pasteboard Grid: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
+}
+function openPrintModal() {
+  showModal(`<h3>Print Document</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`);
+}
+function openFindChangeModal() {
+  showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`);
+}
+function openBookletInfo() { showModal(`<h3>Build Booklet</h3><p>Facing pages व Printer spreads नुसार पुस्तक मांडणी करता येते.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
+function openAboutModal() { showModal(`<h3>About Adobe PageMaker® 7.0 Web Studio</h3><p>Desktop Publishing workspace with 14 tools, Master Pages, Layers, Colors, Styles, TOC, Index & Story Editor.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
+function openShortcutsModal() {
+  showModal(`<h3>Keyboard Shortcuts</h3><p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/X/C/V/A/E | Ctrl+G/L/6/8/9 | Ctrl+0/1/2/4/5/7</p><div class="modal-actions"><button onclick="closeModal()">Close</button></div>`);
+}
+
+/* Utilities */
+function runWordCounter() {
+  let w = 0;
+  state.pages.forEach(p => p.forEach(i => { if (i.text) w += i.text.trim().split(/\s+/).filter(Boolean).length; }));
+  alert(`Word Count: ${w}`);
+}
+function addIndexEntry() {
+  if (!selectedEl || !selectedEl.item.text) return alert('Text block निवडा.');
+  state.indexEntries.push({ topic: selectedEl.item.text.slice(0, 30), page: state.currentPage + 1 });
+  alert('Index Entry added.');
+}
+function createIndexBlock() {
+  const txt = state.indexEntries.length ? state.indexEntries.map(e => `${e.topic} .... ${e.page}`).join('\n') : 'No Index Entries.';
+  pushUndo();
+  getActiveItems().push({ id: Date.now() + Math.random(), type: 'text', text: `INDEX\n${txt}`, x: state.marginInside, y: state.marginTop, z: getActiveItems().length + 3, layer: state.activeLayer, bold: true });
+  renderPage();
+}
+function createTOCBlock() {
+  const lines = [];
+  state.pages.forEach((p, idx) => p.filter(i => i.type === 'text').forEach(i => lines.push(`${i.text.split('\n')[0].slice(0, 30)} .... Page ${idx + 1}`)));
+  pushUndo();
+  getActiveItems().push({ id: Date.now() + Math.random(), type: 'text', text: `CONTENTS\n${lines.join('\n') || 'Empty'}`, x: state.marginInside, y: state.marginTop, z: getActiveItems().length + 3, layer: state.activeLayer });
+  renderPage();
+}
+function toggleStoryView() {
+  storyMode = !storyMode;
+  const se = document.getElementById('storyEditor'), pb = document.getElementById('pasteboard'), ta = document.getElementById('storyTextarea');
+  if (storyMode) {
+    ta.value = getActiveItems().filter(i => i.type === 'text').map(i => i.text).join('\n---\n');
+    se.style.display = 'flex'; pb.style.display = 'none';
+  } else {
+    const parts = ta.value.split('\n---\n');
+    const objs = getActiveItems().filter(i => i.type === 'text');
+    parts.forEach((t, idx) => { if (objs[idx]) objs[idx].text = t; });
+    se.style.display = 'none'; pb.style.display = 'flex'; renderPage();
   }
 }
 
-/* Palettes & Dock (Complete 48-Page PDF Content) */
-function togglePalette(id) {
-  const el = document.getElementById(id);
-  el.style.display = el.style.display === 'none' ? '' : 'none';
+/* Save / Load / Revert / Close */
+function saveJSON() {
+  savedSnapshot = JSON.stringify(state);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([savedSnapshot], { type: 'application/json' }));
+  a.download = 'pagemaker7-doc.json'; a.click();
 }
+function saveAsJSON() {
+  const n = prompt('File name:', 'publication') || 'publication';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+  a.download = n + '.json'; a.click();
+}
+function loadJSON(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { Object.assign(state, JSON.parse(r.result)); savedSnapshot = JSON.stringify(state); renderPage(); } catch { alert('Invalid JSON'); } };
+  r.readAsText(f);
+}
+function revertPublication() { Object.assign(state, JSON.parse(savedSnapshot)); renderPage(); }
+function closePublication() {
+  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) { state.pages = [[]]; state.masterItems = []; state.currentPage = 0; renderPage(); }
+}
+
+/* Palettes & Dock */
+function togglePalette(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? '' : 'none'; }
 function toggleAllPalettes() {
   allPalettesHidden = !allPalettesHidden;
-  const disp = allPalettesHidden ? 'none' : '';
-  document.getElementById('toolPalette').style.display = disp;
-  document.getElementById('controlPalette').style.display = disp;
+  const d = allPalettesHidden ? 'none' : '';
+  document.getElementById('toolPalette').style.display = d;
+  document.getElementById('controlPalette').style.display = d;
   document.getElementById('sideDock').style.display = allPalettesHidden ? 'none' : 'flex';
 }
 function switchDockByName(tab) {
@@ -904,105 +809,108 @@ function switchDock(tab, btn) {
   btn.classList.add('active');
   renderDock();
 }
-
-function addNewLayer() {
-  const name = prompt('New Layer Name:', `Layer ${state.layers.length + 1}`);
-  if (name) { state.layers.push({ name, visible: true }); state.activeLayer = name; renderDock(); }
-}
-
-function addToLibrary() {
-  if (!selectedEl) return alert('आधी पानावरील एखादा ऑब्जेक्ट निवडा.');
-  state.library.push(JSON.parse(JSON.stringify(selectedEl.item)));
-  renderDock();
-}
-function placeFromLibrary(idx) {
-  const item = JSON.parse(JSON.stringify(state.library[idx]));
-  item.id = Date.now() + Math.random();
-  item.x += 20; item.y += 20;
-  getActiveItems().push(item);
-  renderPage();
+function applySwatch(col, target) {
+  if (target === 'stroke') {
+    state.activeStroke = col;
+    if (selectedEl) {
+      pushUndo();
+      if (selectedEl.item.type === 'text' || selectedEl.item.type.endsWith('Frame')) selectedEl.item.stroke = col;
+      else if (selectedEl.item.type === 'line' || selectedEl.item.type === 'cline') selectedEl.item.stroke = col;
+      else selectedEl.item.stroke = col;
+      renderPage();
+    }
+  } else {
+    state.activeFill = col;
+    if (selectedEl) {
+      pushUndo();
+      selectedEl.item.fill = col;
+      renderPage();
+    }
+  }
 }
 
 function renderDock() {
   const body = document.getElementById('dockBody');
-  if (activeDockTab === 'layers') {
+  if (activeDockTab === 'colors') {
     body.innerHTML = `
-      <div class="guide-card">
+      <div class="panel-box">
+        <h4>Colors Palette (Ctrl+J)</h4>
+        <div>Stroke: <span style="display:inline-block;width:14px;height:14px;background:${state.activeStroke};border:1px solid #000;vertical-align:middle;"></span> | Fill: <span style="display:inline-block;width:14px;height:14px;background:${state.activeFill};border:1px solid #000;vertical-align:middle;"></span></div>
+        <div class="swatch-grid" style="margin-top:6px;">
+          ${state.colors.map(c => `<div class="swatch" style="background:${c}" onclick="applySwatch('${c}','fill')" oncontextmenu="event.preventDefault();applySwatch('${c}','stroke');"></div>`).join('')}
+        </div>
+        <div class="modal-row">
+          <span>Custom Color:</span>
+          <input type="color" value="${state.activeFill}" onchange="applySwatch(this.value,'fill');applySwatch(this.value,'stroke');">
+        </div>
+        <small>Click = Fill, Right-click = Stroke</small>
+      </div>
+    `;
+  } else if (activeDockTab === 'styles') {
+    body.innerHTML = `
+      <div class="panel-box">
+        <h4>Styles Palette (Ctrl+B)</h4>
+        ${Object.keys(state.styles).map(name => `
+          <div class="list-row">
+            <span>${name}</span>
+            <button onclick="document.getElementById('stylePreset').value='${name}';applyParagraphStyle();">Apply</button>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (activeDockTab === 'layers') {
+    body.innerHTML = `
+      <div class="panel-box">
         <h4>Layers Palette (Ctrl+8)</h4>
-        <button onclick="addNewLayer()" style="margin-bottom:6px;">+ New Layer</button>
+        <button onclick="const n=prompt('Layer Name:','Layer '+(state.layers.length+1));if(n){state.layers.push({name:n,visible:true});state.activeLayer=n;renderDock();}" style="margin-bottom:6px;">+ New Layer</button>
         ${state.layers.map((l, idx) => `
-          <div class="layer-row">
+          <div class="list-row">
             <span><input type="checkbox" ${l.visible?'checked':''} onchange="state.layers[${idx}].visible=this.checked;renderPage();"> ${l.name}</span>
-            <button onclick="state.activeLayer='${l.name}';renderDock();">${state.activeLayer===l.name?'Active':'Use'}</button>
+            <button onclick="state.activeLayer='${l.name}';renderDock();">${state.activeLayer===l.name?'Active':'Select'}</button>
           </div>
         `).join('')}
       </div>
     `;
   } else if (activeDockTab === 'library') {
     body.innerHTML = `
-      <div class="guide-card">
+      <div class="panel-box">
         <h4>Library Palette</h4>
-        <button onclick="addToLibrary()" style="margin-bottom:6px;">+ Keep Selected Object in Library</button>
+        <button onclick="if(selectedEl){state.library.push(JSON.parse(JSON.stringify(selectedEl.item)));renderDock();}else alert('ऑब्जेक्ट निवडा.');" style="margin-bottom:6px;">+ Add Selected</button>
         ${state.library.length ? state.library.map((it, i) => `
-          <div class="layer-row">
-            <span>${it.type.toUpperCase()} (${it.text ? it.text.slice(0,14) : 'Object'})</span>
-            <button onclick="placeFromLibrary(${i})">Place</button>
+          <div class="list-row">
+            <span>${it.type}</span>
+            <button onclick="const c=JSON.parse(JSON.stringify(state.library[${i}]));c.id=Date.now()+Math.random();c.x+=20;c.y+=20;getActiveItems().push(c);renderPage();">Place</button>
           </div>
-        `).join('') : '<p>Library रिकामी आहे. ऑब्जेक्ट निवडून (+) दाबा.</p>'}
+        `).join('') : '<p>Library रिकामी आहे.</p>'}
       </div>
-    `;
-  } else if (activeDockTab === 'guide') {
-    body.innerHTML = `
-      <div class="guide-card"><h4>१. Adobe PageMaker 7.0 परिचय (पृष्ठ १-२)</h4><p>Desktop Publishing (DTP) प्रोग्राम—Documents, Newspaper, Book तयार करण्यासाठी. मुख्य भाग: Title bar, Tool palette, Control palette. Start → Programs → Adobe → PageMaker.</p></div>
-      <div class="guide-card"><h4>२. Document Setup & New Page (पृष्ठ ३-४)</h4><p>File → New (Ctrl+N): Page size (A4, Letter), Orientation (Tall/Wide), Double-sided/Facing pages, Number of pages, Margins (Inside, Outside, Top, Bottom), Target output resolution (300 dpi). Tab दाबून Palettes Hide/Show होतात.</p></div>
-      <div class="guide-card"><h4>३. File Management & Printing (पृष्ठ ५-७)</h4><p>Save (Ctrl+S), Save As (Shift+Ctrl+S), Open (Ctrl+O), Recent Publications (८ फाईल्स), Close (Ctrl+W), Print (Ctrl+P: Printer, Copies, All/Ranges, Collate, Reverse, Proof).</p></div>
-      <div class="guide-card"><h4>४. Formatting Text, Paragraph, Styles, TOC & Index (पृष्ठ ८-१३)</h4><p>Type → Character (Ctrl+T), Paragraph (Ctrl+M), Leading, Type Style (Normal, Bold, Italic, Underline, Strikethru, Reverse), Utilities → Plug-ins → Bullets and Numbering, Define Styles (Ctrl+3), Create TOC, Create Index (Ctrl+Y).</p></div>
-      <div class="guide-card"><h4>५. Objects, Table, Word File & Frame (पृष्ठ १४-२२)</h4><p>Edit → Insert Object, File → Place (Ctrl+D), Edit → Insert Adobe Table, Rich Text Format (.rtf) Word फाईल Place करणे. Fill & Stroke (Ctrl+U), Frame Attach/Separate Content, Arrange (Front/Back), Align Objects (Shift+Ctrl+E), Paste Multiple (Alt+Ctrl+Drag), Group/Ungroup (Ctrl+G), Library Palette.</p></div>
-      <div class="guide-card"><h4>६. Text Wrap, Lock, Mask, Polygon, Rounded Corners & Nonprinting (पृष्ठ २३-२९)</h4><p>Text Wrap (Ctrl+Alt+E: Standoff Left/Right/Top/Bottom), Lock/Unlock (Ctrl+L), Mask & Group (Ctrl+6) / Unmask (Shift+Ctrl+6), Polygon Settings (Sides & Star inset), Rounded Corners (फक्त Rectangle साठी), Nonprinting Setting, Remove Transformations.</p></div>
-      <div class="guide-card"><h4>७. Page Layout, Master Page, Tabs & Layers (पृष्ठ ३०-३७)</h4><p>Go to Page (Alt+Ctrl+G), Insert Pages, Remove Pages, Sort Pages, Column Guides, Autoflow, Master Page (L|R वर क्लिक करून Ctrl+Alt+P दाबल्यास LM/RM पेज नंबर येतो), Indents/Tabs (Ctrl+I), Layers (Ctrl+8).</p></div>
     `;
   } else {
     body.innerHTML = `
-      <div class="guide-card">
-        <h4>PDF मधील A to Z सर्व Shortcuts (पृष्ठ ३८-४८)</h4>
-        <table class="ref-table">
-          <tr><th>Shortcut</th><th>Command</th></tr>
-          <tr><td>TAB / SHIFT+TAB</td><td>Hide/Show All Palettes / Except Tools</td></tr>
-          <tr><td>CTRL+' / J / B / 3</td><td>Control / Colors / Styles / Define Styles</td></tr>
-          <tr><td>CTRL+8 / SHIFT+CTRL+8 / 9</td><td>Layers / Master Pages / Hyperlinks</td></tr>
-          <tr><td>SHIFT+F2..F7</td><td>Rotate / Line / Rect / Ellipse / Polygon / Hand</td></tr>
-          <tr><td>SHIFT+ALT+F1..F7</td><td>Text / Crop / Constrained / Frames / Zoom</td></tr>
-          <tr><td>CTRL+N / O / W / S / P</td><td>New / Open / Close / Save / Print</td></tr>
-          <tr><td>CTRL+D / SHIFT+CTRL+D / P</td><td>Place / Links / Document Setup</td></tr>
-          <tr><td>CTRL+Z / X / C / V / A / E</td><td>Undo / Cut / Copy / Paste / Select All / Story</td></tr>
-          <tr><td>ALT+CTRL+G / PGUP / PGDN</td><td>Go to Page / Previous / Next Page</td></tr>
-          <tr><td>CTRL+SHIFT+B / I / U / K / / / V</td><td>Bold / Italic / Underline / All Caps / Strike / Reverse</td></tr>
-          <tr><td>CTRL+T / M / I</td><td>Character / Paragraph / Indents & Tabs</td></tr>
-          <tr><td>CTRL+SHIFT+L / C / R / J / F</td><td>Left / Center / Right / Justify / Force Justify</td></tr>
-          <tr><td>CTRL+U / ALT+CTRL+F</td><td>Fill & Stroke / Attach Content / Frame Option</td></tr>
-          <tr><td>CTRL+] / [ / G / L / 6</td><td>Arrange / Group / Lock / Mask</td></tr>
-          <tr><td>CTRL+F / G / H / Y</td><td>Find / Find Next / Change / Index Entry</td></tr>
-          <tr><td>CTRL++ / - / 0 / 5 / 7 / 1 / 2 / 4</td><td>Zoom In / Out / Fit / 50% / 75% / 100% / 200% / 400%</td></tr>
-        </table>
+      <div class="panel-box">
+        <h4>Hyperlinks Palette (Ctrl+9)</h4>
+        <button onclick="const url=prompt('URL टाका:','https://example.com');if(url){state.hyperlinks.push(url);renderDock();}" style="margin-bottom:6px;">+ Add Link</button>
+        ${state.hyperlinks.length ? state.hyperlinks.map(u => `<div class="list-row"><span>${u}</span></div>`).join('') : '<p>कोणतीही लिंक नाही.</p>'}
       </div>
     `;
   }
 }
 
-/* Complete Keyboard Shortcut Listener */
+/* Shortcuts */
 document.addEventListener('keydown', (e) => {
-  if (document.activeElement && (document.activeElement.isContentEditable || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT')) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (document.activeElement && (document.activeElement.isContentEditable || tag === 'TEXTAREA' || tag === 'INPUT')) return;
   const k = e.key.toLowerCase();
   const ctrl = e.ctrlKey || e.metaKey;
 
   if (e.key === 'Tab') { e.preventDefault(); toggleAllPalettes(); }
-  else if (ctrl && !e.shiftKey && k === 'n') { e.preventDefault(); openDocSetup(); }
+  else if (ctrl && !e.shiftKey && k === 'n') { e.preventDefault(); newPublication(); }
   else if (ctrl && e.shiftKey && k === 'p') { e.preventDefault(); openDocSetup(); }
   else if (ctrl && !e.shiftKey && k === 's') { e.preventDefault(); saveJSON(); }
   else if (ctrl && e.shiftKey && k === 's') { e.preventDefault(); saveAsJSON(); }
-  else if (ctrl && !e.shiftKey && k === 'd') { e.preventDefault(); document.getElementById('placeImgInput').click(); }
+  else if (ctrl && !e.shiftKey && k === 'd') { e.preventDefault(); document.getElementById('placeFileInput').click(); }
   else if (ctrl && !e.shiftKey && k === 'p') { e.preventDefault(); openPrintModal(); }
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
+  else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
   else if (ctrl && !e.shiftKey && k === 'x') { e.preventDefault(); cutItem(); }
   else if (ctrl && !e.shiftKey && k === 'c') { copyItem(); }
   else if (ctrl && !e.shiftKey && k === 'v') { pasteItem(); }
@@ -1010,9 +918,10 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && e.shiftKey && k === 'a') { e.preventDefault(); deselectAllItems(); }
   else if (ctrl && !e.shiftKey && k === 'e') { e.preventDefault(); toggleStoryView(); }
   else if (ctrl && e.altKey && k === 'g') { e.preventDefault(); goToPagePrompt(); }
-  else if (ctrl && e.shiftKey && k === 'b') { e.preventDefault(); toggleStyleProp('bold'); }
-  else if (ctrl && e.shiftKey && k === 'i') { e.preventDefault(); toggleStyleProp('italic'); }
-  else if (ctrl && e.shiftKey && k === 'u') { e.preventDefault(); toggleStyleProp('underline'); }
+  else if (ctrl && e.shiftKey && k === 'b') { e.preventDefault(); toggleProp('bold'); }
+  else if (ctrl && !e.shiftKey && k === 'b') { e.preventDefault(); switchDockByName('styles'); }
+  else if (ctrl && e.shiftKey && k === 'i') { e.preventDefault(); toggleProp('italic'); }
+  else if (ctrl && e.shiftKey && k === 'u') { e.preventDefault(); toggleProp('underline'); }
   else if (ctrl && !e.shiftKey && k === 'u') { e.preventDefault(); openFillStrokeModal(); }
   else if (ctrl && !e.shiftKey && k === 'g') { e.preventDefault(); groupSelected(); }
   else if (ctrl && e.shiftKey && k === 'g') { e.preventDefault(); ungroupSelected(); }
@@ -1021,6 +930,8 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && e.shiftKey && k === '6') { e.preventDefault(); unmaskSelected(); }
   else if (ctrl && !e.shiftKey && k === '8') { e.preventDefault(); switchDockByName('layers'); }
   else if (ctrl && e.shiftKey && k === '8') { e.preventDefault(); switchToMaster(); }
+  else if (ctrl && !e.shiftKey && k === '9') { e.preventDefault(); switchDockByName('hyperlinks'); }
+  else if (ctrl && !e.shiftKey && k === 'j') { e.preventDefault(); switchDockByName('colors'); }
   else if (ctrl && !e.shiftKey && k === 'f') { e.preventDefault(); openFindChangeModal(); }
   else if (ctrl && !e.shiftKey && k === 'y') { e.preventDefault(); addIndexEntry(); }
   else if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); zoomStep(0.25); }
