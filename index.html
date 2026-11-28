@@ -17,7 +17,7 @@
     <div class="title-right" id="statusBar">Page 1 of 1 | 100%</div>
   </div>
 
-  <!-- Complete 9-Menu Bar (Tap + Hover Support) -->
+  <!-- Complete 9-Menu Bar -->
   <div class="menubar" id="menubar">
     <!-- File -->
     <div class="menu-group">
@@ -124,6 +124,9 @@
         <button onclick="convertFrameGraphic()">Frame ↔ Graphic Convert</button>
         <button onclick="threadNextTextBlock()">Thread Text to Next Block</button>
         <div class="sep"></div>
+        <button onclick="fitBoxToPageMargin()">Fit to Page Margin (Pink)</button>
+        <button onclick="fitBoxToColumnMargin()">Fit to Column Margin</button>
+        <div class="sep"></div>
         <button onclick="arrangeItem('front')">Bring to Front <span>Shift+Ctrl+]</span></button>
         <button onclick="arrangeItem('forward')">Bring Forward <span>Ctrl+]</span></button>
         <button onclick="arrangeItem('backward')">Send Backward <span>Ctrl+[</span></button>
@@ -217,16 +220,17 @@
     <input type="file" id="loadInput" accept=".json" style="display:none" onchange="loadJSON(event)" />
   </div>
 
-  <!-- Touch Quick Action Strip for Mobile/Finger Use -->
+  <!-- Touch Quick Action Strip -->
   <div class="touch-strip" id="touchStrip">
     <button onclick="undoAction()" title="Undo">↩ Undo</button>
     <button onclick="redoAction()" title="Redo">↪ Redo</button>
-    <button id="btnMultiTouch" onclick="toggleMultiSelectMode()" title="Multi-Select without Shift">+ Multi</button>
+    <button id="btnMultiTouch" onclick="toggleMultiSelectMode()" title="Multi-Select">+ Multi</button>
     <button onclick="editSelectedTextNow()" title="Type / Edit Text">✎ Type</button>
+    <button onclick="fitBoxToPageMargin()" title="Fit to Pink Margin">⬜ Page Fit</button>
+    <button onclick="fitBoxToColumnMargin()" title="Fit to Column Margin">▥ Col Fit</button>
     <button onclick="copyItem()" title="Copy">Copy</button>
     <button onclick="pasteItem()" title="Paste">Paste</button>
     <button onclick="groupSelected()" title="Group">Group</button>
-    <button onclick="toggleLock()" title="Lock">Lock</button>
     <button onclick="deleteSelected()" title="Delete">🗑 Del</button>
   </div>
 
@@ -407,21 +411,46 @@
     </div>
   </div>
 
-  <!-- Context Menu -->
-  <div class="context-menu" id="contextMenu" style="display:none;">
+  <!-- Long-Press / Right-Click Floating Box Toolbar (Context Menu) -->
+  <div class="context-menu" id="contextMenu" style="display:none;" onclick="event.stopPropagation()">
+    <div class="cm-header">
+      <span>Box / Object Controls</span>
+      <button class="cm-close" onclick="hideContextMenu()">✕</button>
+    </div>
+
+    <!-- 1. Width & Height Stepper (+/-) + Direct Typing -->
+    <div class="cm-dim-box">
+      <div class="cm-dim-row">
+        <span>Width (W):</span>
+        <div class="stepper">
+          <button onclick="nudgeBoxSize('w', -1)">−</button>
+          <input type="number" id="cmWidthInput" min="20" max="2000" onchange="setBoxSizeDirect('w', this.value)" />
+          <button onclick="nudgeBoxSize('w', 1)">+</button>
+        </div>
+      </div>
+      <div class="cm-dim-row">
+        <span>Height (H):</span>
+        <div class="stepper">
+          <button onclick="nudgeBoxSize('h', -1)">−</button>
+          <input type="number" id="cmHeightInput" min="16" max="2000" onchange="setBoxSizeDirect('h', this.value)" />
+          <button onclick="nudgeBoxSize('h', 1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Separate Page Margin Fit & Column Margin Fit Tools -->
+    <button class="cm-highlight" onclick="fitBoxToPageMargin();hideContextMenu()">⬜ Fit to Page Margin (Pink)</button>
+    <button class="cm-highlight-col" onclick="fitBoxToColumnMargin();hideContextMenu()">▥ Fit to Column Margin</button>
+
+    <div class="sep"></div>
     <button onclick="editSelectedTextNow();hideContextMenu()">Edit Text ✎</button>
     <button onclick="cutItem();hideContextMenu()">Cut</button>
     <button onclick="copyItem();hideContextMenu()">Copy</button>
     <button onclick="pasteItem();hideContextMenu()">Paste</button>
-    <div class="sep"></div>
     <button onclick="arrangeItem('front');hideContextMenu()">Bring to Front</button>
     <button onclick="arrangeItem('back');hideContextMenu()">Send to Back</button>
     <button onclick="groupSelected();hideContextMenu()">Group</button>
-    <button onclick="ungroupSelected();hideContextMenu()">Ungroup</button>
-    <button onclick="toggleLock();hideContextMenu()">Lock/Unlock</button>
-    <div class="sep"></div>
-    <button onclick="openTextWrapModal();hideContextMenu()">Text Wrap...</button>
-    <button onclick="openFillStrokeModal();hideContextMenu()">Fill & Stroke...</button>
+    <button onclick="toggleLock();hideContextMenu()">Lock / Unlock</button>
     <button onclick="deleteSelected();hideContextMenu()">Delete 🗑</button>
   </div>
 
