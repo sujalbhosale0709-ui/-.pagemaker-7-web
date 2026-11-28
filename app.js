@@ -7,10 +7,10 @@ const state = {
   doubleSided: true,
   facingPages: false,
   pageNumStyle: 'arabic',
-  marginInside: 54,
-  marginOutside: 36,
-  marginTop: 36,
-  marginBottom: 36,
+  marginInside: 72,
+  marginOutside: 54,
+  marginTop: 54,
+  marginBottom: 54,
   columns: 1,
   columnGap: 12,
   zeroX: 0,
@@ -330,23 +330,49 @@ function setBoxSizeDirect(dim, rawVal) {
   renderPage();
 }
 
+function getEffectivePageBox() {
+  const pW = state.orientation === 'Tall' ? state.width : state.height;
+  const pH = state.orientation === 'Tall' ? state.height : state.width;
+  return {
+    x: state.marginInside,
+    y: state.marginTop,
+    w: Math.max(40, pW - state.marginInside - state.marginOutside),
+    h: Math.max(40, pH - state.marginTop - state.marginBottom),
+    pW,
+    pH
+  };
+}
+
+function fitUnlockedItemsToCurrentPageMargin() {
+  const box = getEffectivePageBox();
+  const allLists = [...state.pages, state.masterItems];
+  allLists.forEach(list => {
+    if (!Array.isArray(list)) return;
+    list.forEach(it => {
+      if (!it || it.locked) return;
+      it.x = box.x;
+      it.y = box.y;
+      it.w = box.w;
+      it.h = box.h;
+    });
+  });
+}
+
 function fitBoxToPageMargin() {
   if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
   pushUndo();
-  const pW = state.orientation === 'Tall' ? state.width : state.height;
-  const pH = state.orientation === 'Tall' ? state.height : state.width;
-  selectedEl.item.x = state.marginInside;
-  selectedEl.item.y = state.marginTop;
-  selectedEl.item.w = Math.max(40, pW - state.marginInside - state.marginOutside);
-  selectedEl.item.h = Math.max(40, pH - state.marginTop - state.marginBottom);
+  const box = getEffectivePageBox();
+  selectedEl.item.x = box.x;
+  selectedEl.item.y = box.y;
+  selectedEl.item.w = box.w;
+  selectedEl.item.h = box.h;
   renderPage();
 }
 
 function fitBoxToColumnMargin() {
   if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
   pushUndo();
-  const pW = state.orientation === 'Tall' ? state.width : state.height;
-  const pH = state.orientation === 'Tall' ? state.height : state.width;
+  const { pW, pH } = getEffectivePageBox();
   const cols = Math.max(1, state.columns || 1);
   const usableW = pW - state.marginInside - state.marginOutside;
   const colW = Math.round((usableW - state.columnGap * (cols - 1)) / cols);
@@ -1160,17 +1186,22 @@ function openDocSetup() {
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="saveDocSetup()">OK</button></div>
   `);
 }
+
 function saveDocSetup() {
+  pushUndo();
   state.width = +document.getElementById('mW').value || 595;
   state.height = +document.getElementById('mH').value || 842;
   state.orientation = document.getElementById('mOrient').value;
   state.facingPages = document.getElementById('mFacing').checked;
   state.pageNumStyle = document.getElementById('mNumStyle').value;
-  state.marginInside = +document.getElementById('mIn').value || 36;
-  state.marginOutside = +document.getElementById('mOut').value || 36;
-  state.marginTop = +document.getElementById('mTop').value || 36;
-  state.marginBottom = +document.getElementById('mBot').value || 36;
-  closeModal(); renderPage();
+  // Keep 1" Inside (72) and 0.75" Outside/Top/Bottom (54) margin range across page sizes
+  state.marginInside = +document.getElementById('mIn').value || 72;
+  state.marginOutside = +document.getElementById('mOut').value || 54;
+  state.marginTop = +document.getElementById('mTop').value || 54;
+  state.marginBottom = +document.getElementById('mBot').value || 54;
+  fitUnlockedItemsToCurrentPageMargin();
+  closeModal();
+  renderPage();
 }
 
 function openSortPagesModal() {
@@ -1543,7 +1574,7 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>Document Setup मध्ये ११ डबल-रहित पेज साईजेस व Custom पर्याय उपलब्ध आहे.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>पेज साईज किंवा Tall/Wide बदलल्यावर मार्जिन 72 व 54 कायम राहून अनलॉक बॉक्सेस आपोआप फिट होतात.</p></div>`;
   } else {
     body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
