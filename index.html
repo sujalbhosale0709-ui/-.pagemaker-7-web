@@ -25,6 +25,7 @@
       <div class="dropdown">
         <button onclick="newPublication()">New... <span>Ctrl+N</span></button>
         <button onclick="document.getElementById('loadInput').click()">Open... <span>Ctrl+O</span></button>
+        <button onclick="openRecentModal()">Recent Publications... <span>▸</span></button>
         <button onclick="closePublication()">Close <span>Ctrl+W</span></button>
         <div class="sep"></div>
         <button onclick="saveJSON()">Save <span>Ctrl+S</span></button>
@@ -94,13 +95,16 @@
         <button onclick="toggleProp('subscript')">Subscript <span>Ctrl+\</span></button>
         <button onclick="resetTypeStyle()">Normal <span>Ctrl+Shift+Space</span></button>
         <div class="sep"></div>
+        <button onclick="openParagraphRulesModal()">Paragraph Rules...</button>
+        <button onclick="openIndentsModal()">Indents/Tabs... <span>Ctrl+I</span></button>
+        <button onclick="openHyphenationModal()">Hyphenation...</button>
+        <div class="sep"></div>
         <button onclick="setAlign('left')">Align Left <span>Ctrl+Shift+L</span></button>
         <button onclick="setAlign('center')">Align Center <span>Ctrl+Shift+C</span></button>
         <button onclick="setAlign('right')">Align Right <span>Ctrl+Shift+R</span></button>
         <button onclick="setAlign('justify')">Justify <span>Ctrl+Shift+J</span></button>
         <button onclick="setAlign('force')">Force Justify <span>Ctrl+Shift+F</span></button>
         <div class="sep"></div>
-        <button onclick="openIndentsModal()">Indents/Tabs... <span>Ctrl+I</span></button>
         <button onclick="applyList('bullet')">Bullets</button>
         <button onclick="applyList('number')">Numbering</button>
         <button onclick="openDefineStylesModal()">Define Styles... <span>Ctrl+3</span></button>
@@ -115,6 +119,7 @@
         <button onclick="openFrameOptionsModal()">Frame Options... <span>Alt+Ctrl+F</span></button>
         <button onclick="attachToFrame()">Frame: Attach Content <span>Ctrl+U</span></button>
         <button onclick="separateFrame()">Frame: Separate Content</button>
+        <button onclick="threadNextTextBlock()">Thread Text to Next Block</button>
         <div class="sep"></div>
         <button onclick="arrangeItem('front')">Bring to Front <span>Shift+Ctrl+]</span></button>
         <button onclick="arrangeItem('forward')">Bring Forward <span>Ctrl+]</span></button>
@@ -145,6 +150,10 @@
         <button onclick="openFindChangeModal()">Find... <span>Ctrl+F</span></button>
         <button onclick="openFindChangeModal()">Change... <span>Ctrl+H</span></button>
         <button onclick="openChangeCaseModal()">Change Case...</button>
+        <button onclick="openDefineColorsModal()">Define Colors... (CMYK/RGB)</button>
+        <button onclick="openRunningHeadersModal()">Running Headers & Footers...</button>
+        <button onclick="balanceColumns()">Balance Columns</button>
+        <button onclick="buildBooklet()">Build Booklet...</button>
         <button onclick="runWordCounter()">Plug-ins: Word Counter</button>
         <button onclick="applyDropCap()">Plug-ins: Drop Cap</button>
         <button onclick="insertAutoPageNumMarker()">Insert Page # Marker <span>Ctrl+Alt+P</span></button>
@@ -249,7 +258,7 @@
       <div class="pasteboard" id="pasteboard">
         <div class="page-stage" id="pageStage">
           <div class="spread-wrap" id="spreadWrap">
-            <!-- Facing Left Page (Optional when Facing Pages ON) -->
+            <!-- Facing Left Page -->
             <div class="page facing-left" id="facingLeftPage" style="display:none;">
               <div class="margin-box" id="leftMarginBox"></div>
               <div class="page-num-badge" id="leftPageNumBadge"></div>
@@ -264,7 +273,7 @@
         </div>
       </div>
 
-      <!-- Floating Palette Window (Colors, Styles, Layers, Library, Links, Guide) -->
+      <!-- Floating Palette Window -->
       <div class="floating-dock" id="floatingDock" style="display:none;">
         <div class="dock-header">
           <span id="dockTitle">Colors</span>
@@ -281,9 +290,9 @@
       </div>
     </div>
 
-    <!-- Bottom Control Palette with Character (A) & Paragraph (¶) Views -->
+    <!-- Bottom Control Palette (Draggable + Character A & Paragraph ¶ Views) -->
     <div class="control-palette" id="controlPalette">
-      <div class="cp-grip"></div>
+      <div class="cp-grip" id="cpGrip" title="Control Palette"></div>
       <div class="cp-mode-col">
         <button class="cp-tab active" id="btnCharView" onclick="switchCpView('char')" title="Character View">A</button>
         <button class="cp-tab" id="btnParaView" onclick="switchCpView('para')" title="Paragraph View">¶</button>
@@ -339,10 +348,10 @@
       <div class="cp-view" id="cpParaView" style="display:none;">
         <div class="cp-stack">
           <div class="cp-row">
-            <button onclick="setAlign('left')" title="Align Left">Left</button>
-            <button onclick="setAlign('center')" title="Align Center">Center</button>
-            <button onclick="setAlign('right')" title="Align Right">Right</button>
-            <button onclick="setAlign('justify')" title="Justify">Justify</button>
+            <button onclick="setAlign('left')">Left</button>
+            <button onclick="setAlign('center')">Center</button>
+            <button onclick="setAlign('right')">Right</button>
+            <button onclick="setAlign('justify')">Justify</button>
             <label>Left Indent:<input type="number" id="pLeftInd" value="0" min="0" max="200" onchange="applyParaProps()" /></label>
             <label>First Line:<input type="number" id="pFirstInd" value="0" min="-100" max="200" onchange="applyParaProps()" /></label>
           </div>
@@ -350,7 +359,8 @@
             <label>Right Indent:<input type="number" id="pRightInd" value="0" min="0" max="200" onchange="applyParaProps()" /></label>
             <label>Space Before:<input type="number" id="pSpaceBefore" value="0" min="0" max="100" onchange="applyParaProps()" /></label>
             <label>Space After:<input type="number" id="pSpaceAfter" value="0" min="0" max="100" onchange="applyParaProps()" /></label>
-            <button onclick="openFloatingDock('styles')">Styles...</button>
+            <button onclick="openParagraphRulesModal()">Rules...</button>
+            <button onclick="openIndentsModal()">Tabs...</button>
           </div>
         </div>
       </div>
