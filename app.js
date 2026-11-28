@@ -79,6 +79,97 @@ let storyMode = false;
 let multiSelectTouch = false;
 let savedTextRange = null; // सिलेक्ट केलेल्या अक्षर/शब्द/ओळींची रेंज
 
+/* =========================================================
+   ALLFONT ZIP LOADER & AUTO-CONVERT (MARATHI / ROMAN -> FONT)
+   ========================================================= */
+const ALLFONT_ZIP_FILES = [
+  'allfont/dvbw.ttf.zip',
+  'allfont/kiran.ttf.zip',
+  'allfont/krutidev.ttf.zip',
+  'allfont/shivaji.ttf.zip',
+  'allfont/shreelipi.ttf.zip'
+];
+
+let autoConvertEnabled = true;
+
+const ROMAN_TO_DEVANAGARI_SYLLABLES = [
+  ['ksh', 'क्ष'], ['gy', 'ज्ञ'], ['dny', 'ज्ञ'], ['sh', 'श'], ['ch', 'छ'],
+  ['kh', 'ख'], ['gh', 'घ'], ['th', 'थ'], ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'],
+  ['ai', 'ऐ'], ['au', 'औ'], ['aa', 'आ'], ['ee', 'ई'], ['ii', 'ई'], ['oo', 'ऊ'], ['uu', 'ऊ'], ['ri', 'ऋ'], ['ru', 'ऋ'],
+  ['a', 'अ'], ['i', 'इ'], ['u', 'उ'], ['e', 'ए'], ['o', 'ओ'],
+  ['k', 'क'], ['g', 'ग'], ['c', 'क'], ['j', 'ज'], ['z', 'झ'], ['t', 'त'], ['d', 'द'],
+  ['n', 'न'], ['p', 'प'], ['b', 'ब'], ['m', 'म'], ['y', 'य'], ['r', 'र'],
+  ['l', 'ल'], ['v', 'व'], ['w', 'व'], ['s', 'स'], ['h', 'ह']
+];
+
+function romanWordToDevanagari(word) {
+  let out = '';
+  let i = 0;
+  const lower = word.toLowerCase();
+  while (i < lower.length) {
+    let matched = false;
+    for (const [pat, dev] of ROMAN_TO_DEVANAGARI_SYLLABLES) {
+      if (lower.startsWith(pat, i)) {
+        out += dev;
+        i += pat.length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      out += word[i];
+      i += 1;
+    }
+  }
+  return out;
+}
+
+function normalizeRomanOrMarathiInput(text) {
+  if (!text) return '';
+  return text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
+}
+
+function toggleAutoConvert() {
+  autoConvertEnabled = !autoConvertEnabled;
+  const btn = document.getElementById('autoConvertBtn');
+  if (btn) {
+    btn.classList.toggle('is-on', autoConvertEnabled);
+    btn.setAttribute('aria-pressed', String(autoConvertEnabled));
+    btn.textContent = `Auto-Convert: ${autoConvertEnabled ? 'ON' : 'OFF'}`;
+  }
+}
+
+async function registerExtractedFont(rawEntryName, arrayBuffer) {
+  const baseName = (rawEntryName.split('/').pop() || '').replace(/\.(ttf|otf)$/i, '').trim();
+  if (!baseName) return;
+  try {
+    const face = new FontFace(baseName, arrayBuffer);
+    await face.load();
+    document.fonts.add(face);
+  } catch {}
+}
+
+async function loadFontsFromAllfontZips() {
+  if (typeof JSZip === 'undefined') return;
+  for (const zipUrl of ALLFONT_ZIP_FILES) {
+    try {
+      const resp = await fetch(`${zipUrl}?v=${Date.now()}`, { cache: 'no-store' });
+      if (!resp.ok) continue;
+      const buf = await resp.arrayBuffer();
+      const zip = await JSZip.loadAsync(buf);
+      const entries = Object.values(zip.files);
+      for (const entry of entries) {
+        if (entry.dir) continue;
+        if (entry.name.startsWith('__MACOSX/')) continue;
+        if (!/\.(ttf|otf)$/i.test(entry.name)) continue;
+        const fontBuf = await entry.async('arraybuffer');
+        await registerExtractedFont(entry.name, fontBuf);
+      }
+    } catch {}
+  }
+  renderPage();
+}
+
 const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
@@ -1624,6 +1715,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     } else {
       let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
       if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
+      if (autoConvertEnabled && !isMasterGhost) {
+        displayTxt = normalizeRomanOrMarathiInput(displayTxt);
+      }
       el.textContent = displayTxt;
     }
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
@@ -2632,3 +2726,4 @@ document.addEventListener('keydown', (e) => {
 
 renderPage();
 loadRemoteChangesAll();
+loadFontsFromAllfontZips();
