@@ -50,7 +50,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 
 /* Floating Long-Press Toolbar */
 .context-menu {
-  position: fixed; width: 235px; background: #ece9d8;
+  position: fixed; width: 242px; background: #ece9d8;
   border: 2px solid #fff; outline: 1px solid #404040;
   box-shadow: 3px 3px 8px rgba(0,0,0,0.5);
   z-index: 160; flex-direction: column; padding: 3px;
@@ -80,8 +80,8 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   border: 1px solid #404040; user-select: text;
 }
 .context-menu > button {
-  background: none; border: none; text-align: left; padding: 6px 8px;
-  font-size: 12px; cursor: pointer; width: 100%; display: flex; justify-content: space-between;
+  background: none; border: none; text-align: left; padding: 5px 8px;
+  font-size: 11.5px; cursor: pointer; width: 100%; display: flex; justify-content: space-between;
 }
 .context-menu > button:hover { background: #316ac5; color: #fff; }
 .cm-highlight {
@@ -90,7 +90,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 .cm-highlight-col {
   background: #f0f9ff !important; border: 1px solid #38bdf8 !important;
-  font-weight: bold; color: #0369a1;
+  font-weight: bold; color: #0369a1; margin-bottom: 3px;
 }
 
 .main-desk {
@@ -116,7 +116,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 
 .tool-palette {
   position: absolute; left: 26px; top: 10px;
-  width: 54px; background: #ece9d8;
+  width: 56px; background: #ece9d8;
   border-top: 2px solid #fff; border-left: 2px solid #fff;
   border-right: 2px solid #404040; border-bottom: 2px solid #404040;
   padding: 2px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
@@ -131,6 +131,9 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   background: #ece9d8; cursor: pointer; font-size: 11.5px; font-weight: bold;
   display: flex; align-items: center; justify-content: center;
 }
+.tool-btn.special-tool {
+  background: #e0f2fe; color: #0a246a; font-size: 11px;
+}
 .tool-btn.active {
   background: #fff;
   border-top: 1px solid #404040; border-left: 1px solid #404040;
@@ -140,7 +143,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .pasteboard {
   flex: 1; min-width: 0; min-height: 0; overflow: auto;
   display: flex; justify-content: center; align-items: flex-start;
-  padding: 14px 16px 40px 64px; background: #808080;
+  padding: 14px 16px 40px 66px; background: #808080;
 }
 .page-stage { transform-origin: top center; transition: transform 0.08s ease; }
 .spread-wrap { display: flex; gap: 0; }
@@ -163,12 +166,62 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .item.text-wrap { box-shadow: 0 0 0 5px rgba(59,130,246,0.28); }
 .item.masked { overflow: hidden; border: 1.5px dashed #16a34a !important; }
 
-.text-item { min-width: 60px; min-height: 24px; padding: 4px; white-space: pre-wrap; user-select: none; overflow: hidden; }
+.text-item { min-width: 54px; min-height: 22px; padding: 4px; white-space: pre-wrap; user-select: none; overflow: hidden; }
 .text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; user-select: text; touch-action: auto; }
 .rect-item { width: 150px; height: 95px; }
 .ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
 .polygon-item { width: 120px; height: 120px; }
 .line-item, .cline-item { width: 160px; height: 3px; background: #000; }
+
+/* Custom SVG Shape Container with Inner Editable Text */
+.customShape-item, .borderFrame-item {
+  width: 140px; height: 110px; display: flex; align-items: center; justify-content: center;
+}
+.shape-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
+}
+.shape-inner-text {
+  position: relative; z-index: 2; width: 84%; max-height: 84%;
+  text-align: center; font-size: 12px; word-break: break-word;
+  outline: none; pointer-events: none;
+}
+.shape-inner-text[contenteditable="true"] {
+  pointer-events: auto; cursor: text; user-select: text; touch-action: auto;
+  background: rgba(255,255,255,0.75); border: 1px dashed #0055ff; padding: 2px;
+}
+
+/* Family Tree (वंशावळ) Connector Styling */
+.familyTree-item {
+  overflow: visible !important;
+}
+.tree-svg {
+  width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible;
+}
+.tree-tip-plus {
+  position: absolute; width: 20px; height: 20px;
+  transform: translate(-50%, -50%);
+  background: #16a34a; color: #fff; border: 1.5px solid #fff;
+  border-radius: 50%; font-size: 13px; font-weight: bold;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 16; box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+  touch-action: manipulation;
+}
+.tree-tip-plus:active { background: #15803d; transform: translate(-50%, -50%) scale(1.12); }
+
+/* Independent Left/Right Span & Stub Handles for Family Tree */
+.tree-span-handle {
+  position: absolute; width: 15px; height: 15px;
+  background: #f59e0b; border: 2px solid #fff; border-radius: 50%;
+  z-index: 17; touch-action: none; box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+}
+.tree-stub-handle {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  width: 28px; height: 12px; background: #7c3aed; color: #fff;
+  border: 1.5px solid #fff; border-radius: 6px; font-size: 9px;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 17; cursor: ns-resize; touch-action: none;
+}
+
 .frame-item {
   width: 160px; height: 110px; border: 1.5px dashed #2563eb;
   display: flex; align-items: center; justify-content: center; text-align: center;
@@ -220,6 +273,36 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .swatch-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 6px 0; }
 .swatch { height: 22px; border: 1px solid #000; cursor: pointer; }
 .list-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 5px; border: 1px solid #ccc; margin-bottom: 3px; }
+
+/* Shapes Gallery Grid */
+.cat-tabs {
+  display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px;
+}
+.cat-tabs button {
+  padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer;
+  background: #dcd8c4; border: 1px solid #666; border-radius: 3px;
+}
+.cat-tabs button.active {
+  background: #0a246a; color: #fff;
+}
+.shapes-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  max-height: 52vh; overflow-y: auto; padding: 4px; background: #fff; border: 1px solid #808080;
+}
+.shape-card {
+  border: 1px solid #ccc; border-radius: 4px; padding: 6px 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; background: #f8fafc; text-align: center;
+}
+.shape-card:active, .shape-card:hover {
+  background: #dbeafe; border-color: #2563eb;
+}
+.shape-card svg {
+  width: 38px; height: 32px;
+}
+.shape-card span {
+  font-size: 10px; font-weight: bold; color: #1e293b; line-height: 1.15;
+}
 
 /* Always-Visible Control Palette */
 .control-palette {
@@ -275,7 +358,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 .modal {
   background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
-  padding: 12px; width: 390px; max-width: 94vw; max-height: 88vh; overflow-y: auto; font-size: 12px;
+  padding: 12px; width: 410px; max-width: 95vw; max-height: 90vh; overflow-y: auto; font-size: 12px;
 }
 .modal h3 { margin: 0 0 8px; font-size: 13.5px; border-bottom: 1px solid #808080; padding-bottom: 4px; }
 .modal-row { display: flex; justify-content: space-between; margin-bottom: 7px; align-items: center; gap: 8px; }
@@ -287,7 +370,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .sort-thumb { background: #fff; border: 1px solid #000; padding: 12px 4px; text-align: center; font-weight: bold; cursor: grab; }
 
 @media print {
-  .titlebar, .menubar, .touch-strip, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge, .margin-box, .column-guide, .master-banner { display: none !important; }
+  .titlebar, .menubar, .touch-strip, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge, .margin-box, .column-guide, .master-banner, .tree-tip-plus, .tree-span-handle, .tree-stub-handle { display: none !important; }
   body, .main-desk, .desk-middle, .pasteboard, .page-stage, .spread-wrap { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; display: block !important; transform: none !important; }
   .page { box-shadow: none !important; border: none !important; margin: 0 auto !important; }
   .item { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
