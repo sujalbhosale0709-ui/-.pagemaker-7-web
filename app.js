@@ -67,6 +67,13 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
+function switchActiveTool(toolName) {
+  currentTool = toolName;
+  document.querySelectorAll('.tool-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.tool === toolName);
+  });
+}
+
 /* Tap-to-Open Dropdowns for Mobile/Touch */
 function toggleMenuDropdown(e, btn) {
   e.stopPropagation();
@@ -209,7 +216,7 @@ window.addEventListener('resize', drawPrecisionRulers);
   });
 })();
 
-/* Drag Ruler Guides (Touch + Mouse) */
+/* Drag Ruler Guides */
 document.getElementById('topRulerCanvas').addEventListener('pointerdown', (e) => {
   if (state.lockGuides) return;
   e.preventDefault();
@@ -274,14 +281,84 @@ function makePolygonClip(sides = 6, inset = 0) {
   return `polygon(${pts.join(', ')})`;
 }
 
-/* Context Menu (Right-Click + Mobile Long-Press) */
+/* Long-Press Floating Box Toolbar (Context Menu) */
 function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
+
 function showContextMenuAt(x, y) {
   const cm = document.getElementById('contextMenu');
+  if (selectedEl && selectedEl.item) {
+    const curW = selectedEl.item.w || selectedEl.el.offsetWidth || 150;
+    const curH = selectedEl.item.h || selectedEl.el.offsetHeight || 48;
+    document.getElementById('cmWidthInput').value = curW;
+    document.getElementById('cmHeightInput').value = curH;
+  }
   cm.style.display = 'flex';
-  cm.style.left = Math.min(window.innerWidth - 200, Math.max(8, x)) + 'px';
-  cm.style.top = Math.min(window.innerHeight - 250, Math.max(8, y)) + 'px';
+  cm.style.left = Math.min(window.innerWidth - 245, Math.max(8, x)) + 'px';
+  cm.style.top = Math.min(window.innerHeight - 380, Math.max(8, y)) + 'px';
 }
+
+function nudgeBoxSize(dim, delta) {
+  if (!selectedEl || selectedEl.item.locked) return;
+  pushUndo();
+  const curW = selectedEl.item.w || selectedEl.el.offsetWidth || 150;
+  const curH = selectedEl.item.h || selectedEl.el.offsetHeight || 48;
+  if (dim === 'w') {
+    selectedEl.item.w = Math.max(20, curW + delta);
+    document.getElementById('cmWidthInput').value = selectedEl.item.w;
+  } else {
+    selectedEl.item.h = Math.max(16, curH + delta);
+    document.getElementById('cmHeightInput').value = selectedEl.item.h;
+  }
+  renderPage();
+}
+
+function setBoxSizeDirect(dim, rawVal) {
+  if (!selectedEl || selectedEl.item.locked) return;
+  const val = parseInt(rawVal, 10);
+  if (isNaN(val) || val < 16) return;
+  pushUndo();
+  if (dim === 'w') selectedEl.item.w = val;
+  else selectedEl.item.h = val;
+  renderPage();
+}
+
+/* Tool 1: Fit Selected Box to Pink Page Margin */
+function fitBoxToPageMargin() {
+  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा.');
+  pushUndo();
+  const pW = state.orientation === 'Tall' ? state.width : state.height;
+  const pH = state.orientation === 'Tall' ? state.height : state.width;
+  selectedEl.item.x = state.marginInside;
+  selectedEl.item.y = state.marginTop;
+  selectedEl.item.w = Math.max(40, pW - state.marginInside - state.marginOutside);
+  selectedEl.item.h = Math.max(40, pH - state.marginTop - state.marginBottom);
+  renderPage();
+}
+
+/* Tool 2: Fit Selected Box to Current Column Margin */
+function fitBoxToColumnMargin() {
+  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा.');
+  pushUndo();
+  const pW = state.orientation === 'Tall' ? state.width : state.height;
+  const pH = state.orientation === 'Tall' ? state.height : state.width;
+  const cols = Math.max(1, state.columns || 1);
+  const usableW = pW - state.marginInside - state.marginOutside;
+  const colW = Math.round((usableW - state.columnGap * (cols - 1)) / cols);
+
+  const itemCenter = selectedEl.item.x + ((selectedEl.item.w || 100) / 2);
+  let targetCol = 0;
+  for (let i = 0; i < cols; i++) {
+    const cStart = state.marginInside + i * (colW + state.columnGap);
+    if (itemCenter >= cStart - state.columnGap / 2) targetCol = i;
+  }
+
+  selectedEl.item.x = Math.round(state.marginInside + targetCol * (colW + state.columnGap));
+  selectedEl.item.y = state.marginTop;
+  selectedEl.item.w = Math.max(30, colW);
+  selectedEl.item.h = Math.max(40, pH - state.marginTop - state.marginBottom);
+  renderPage();
+}
+
 page.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   showContextMenuAt(e.clientX, e.clientY);
@@ -357,6 +434,13 @@ function renderPage() {
     page.appendChild(dom);
   });
 
+  if (selectedEl && selectedEl.item) {
+    document.getElementById('objX').value = selectedEl.item.x;
+    document.getElementById('objY').value = selectedEl.item.y;
+    document.getElementById('objW').value = selectedEl.item.w || selectedEl.el.offsetWidth;
+    document.getElementById('objH').value = selectedEl.item.h || selectedEl.el.offsetHeight;
+  }
+
   updateSelectionVisuals();
 
   const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
@@ -416,7 +500,6 @@ function threadNextTextBlock(sourceItem) {
   renderPage();
 }
 
-/* Finger-Friendly 8-Handle Resize (Works seamlessly on Touch & Mouse) */
 function attach8HandleResize(handle, el, item) {
   handle.addEventListener('pointerdown', (e) => {
     if (!item || item.locked) return;
@@ -540,19 +623,19 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         el.focus();
       });
       el.addEventListener('input', () => { item.text = el.textContent; persistLocal(); });
-      el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; persistLocal(); updateSelectionVisuals(); });
+      el.addEventListener('blur', () => {
+        el.contentEditable = 'false';
+        item.text = el.textContent;
+        switchActiveTool('pointer');
+        persistLocal();
+        updateSelectionVisuals();
+      });
     }
 
     el.addEventListener('pointerdown', (e) => {
       if (el.isContentEditable) return;
       if (e.target.classList && e.target.classList.contains('sel-handle')) return;
       e.stopPropagation();
-
-      // Long-Press opens Touch Context Menu
-      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
-      const cancelLp = () => clearTimeout(lpTimer);
-      window.addEventListener('pointermove', cancelLp, { once: true });
-      window.addEventListener('pointerup', cancelLp, { once: true });
 
       if (e.shiftKey || multiSelectTouch) {
         selectedIds = selectedIds.includes(item.id) ? selectedIds.filter(id => id !== item.id) : [...selectedIds, item.id];
@@ -570,6 +653,12 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('objH').value = item.h || el.offsetHeight;
       document.getElementById('rotateDeg').value = item.rotate || 0;
       document.getElementById('skewDeg').value = item.skew || 0;
+
+      // Long-Press in middle of Text Box / Object opens Box Control Toolbar
+      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 500);
+      const cancelLp = () => clearTimeout(lpTimer);
+      window.addEventListener('pointermove', cancelLp, { once: true });
+      window.addEventListener('pointerup', cancelLp, { once: true });
 
       if (isLocked) return;
       pushUndo();
@@ -623,12 +712,11 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
 document.querySelectorAll('.tool-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentTool = btn.dataset.tool;
+    switchActiveTool(btn.dataset.tool);
   });
 });
 
+/* Single-Box Creation Guard: Automatically reverts to Pointer after creating 1 box */
 page.addEventListener('pointerdown', (e) => {
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
   if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop') {
@@ -642,13 +730,14 @@ page.addEventListener('pointerdown', (e) => {
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   const x = Math.round((e.clientX - rect.left) / zoom);
   const y = Math.round((e.clientY - rect.top) / zoom);
+  const createdType = currentTool;
 
   const newItem = {
     id: Date.now() + Math.random(),
-    type: currentTool,
+    type: createdType,
     x, y,
-    w: currentTool === 'cline' ? 200 : currentTool === 'text' ? 220 : undefined,
-    h: currentTool === 'cline' ? 3 : currentTool === 'text' ? 48 : undefined,
+    w: createdType === 'cline' ? 200 : createdType === 'text' ? 220 : undefined,
+    h: createdType === 'cline' ? 3 : createdType === 'text' ? 48 : undefined,
     z: getActiveItems().length + 3,
     layer: state.activeLayer,
     stroke: state.activeStroke,
@@ -662,18 +751,17 @@ page.addEventListener('pointerdown', (e) => {
     skew: parseInt(document.getElementById('skewDeg').value, 10) || 0,
     sides: 6,
     inset: 0,
-    text: currentTool === 'text' ? '' : 'Frame'
+    text: createdType === 'text' ? '' : 'Frame'
   };
 
   getActiveItems().push(newItem);
   selectedIds = [newItem.id];
+  switchActiveTool('pointer');
   renderPage();
 
-  if (currentTool === 'text') {
+  if (createdType === 'text') {
     const dom = page.querySelector(`.item[data-id="${newItem.id}"]`);
     if (dom) { dom.contentEditable = 'true'; dom.focus(); }
-  } else {
-    document.querySelector('.tool-btn[data-tool="pointer"]').click();
   }
 });
 
@@ -1396,9 +1484,9 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>बोटाने: 14px हँडल्सवरून Resize, + Multi ने अनेक निवड, ✎ Type ने टायपिंग, Long-Press ने मेनू. कीबोर्ड: Tab, Ctrl+Z/S/P/E/G/L/Alt+P, Arrow Keys.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>बॉक्सवर दाबून धरल्यास Width/Height (+/-), Fit to Page Margin आणि Fit to Column Margin टूलबार उघडतो.</p></div>`;
   } else {
-    body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• Text बॉक्स निवडल्यावर निळ्या हँडल्सवरून बोटाने ओढून मोठा-लहान करा.</p><p>• मजकूर लिहिण्यासाठी ✎ Type बटणावर किंवा बॉक्सवर Double-Tap करा.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
 }
 
