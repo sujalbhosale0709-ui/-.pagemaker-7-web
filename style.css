@@ -355,14 +355,14 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .quick-size-strip { display: inline-flex; gap: 2px; }
 .quick-size-strip button { padding: 1px 4px; font-size: 10px; font-weight: bold; }
 
-/* Always-Visible Page Bar with L | R Master Pair & changes.all Strip */
+/* Always-Visible Page Bar with L | R Master Pair & Side-by-Side Folders */
 .page-bar {
   background: #ece9d8; border-top: 1px solid #808080;
   padding: 2px 6px; display: flex; align-items: center; gap: 4px;
   height: 30px; overflow-x: auto; flex-shrink: 0; z-index: 25;
 }
 .master-pair { display: flex; gap: 2px; margin-right: 4px; flex-shrink: 0; }
-.page-tabs-scroll { display: flex; gap: 2px; align-items: center; }
+.page-tabs-scroll { display: flex; gap: 3px; align-items: center; }
 .pm-page-icon {
   position: relative; min-width: 24px; height: 22px; padding: 0 5px;
   background: #fff; color: #000; border: 1px solid #000;
@@ -374,10 +374,12 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   background: #ccc; border-left: 1px solid #000; border-bottom: 1px solid #000;
 }
 .pm-page-icon.active { background: #000; color: #fff; }
-.pm-page-icon.saved-change-icon { background: #dbeafe; border-color: #1d4ed8; color: #1e3a8a; }
-.pm-page-icon.saved-change-icon.active { background: #1d4ed8; color: #fff; }
-.changes-strip-sep { color: #666; font-weight: bold; margin: 0 2px; }
-.changes-strip-lbl { font-size: 10.5px; font-weight: bold; color: #1e3a8a; white-space: nowrap; }
+.pm-folder-tab {
+  background: #fef3c7; border: 1px solid #b45309; color: #78350f;
+  height: 22px; padding: 0 7px; font-size: 10.5px; font-weight: bold;
+  cursor: pointer; border-radius: 3px; white-space: nowrap; flex-shrink: 0;
+}
+.pm-folder-tab.active { background: #b45309; color: #fff; }
 .master-icon { background: #dcd8c4; }
 .master-icon.active { background: #000; color: #fff; }
 .page-nav-btn { height: 22px; padding: 0 7px; font-size: 11px; background: #ece9d8; border: 1px solid #808080; cursor: pointer; font-weight: bold; flex-shrink: 0; }
