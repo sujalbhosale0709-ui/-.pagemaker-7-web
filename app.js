@@ -469,12 +469,18 @@ function insertPageBorderFrame(borderId) {
 /* =========================================================
    वंशावळ (FAMILY TREE / BRANCHING CONNECTOR) BUILDER & LOGIC
    ========================================================= */
+function clampLineThickness(val) {
+  const n = parseFloat(val);
+  if (isNaN(n)) return 2;
+  return Math.max(0.1, Math.min(15, Math.round(n * 10) / 10));
+}
+
 function openTreeBuilderModal(isEditing = false) {
   const existing = (isEditing && selectedEl && selectedEl.item.type === 'familyTree') ? selectedEl.item : null;
   const topVal = existing ? existing.topBranches : 1;
   const botVal = existing ? existing.botBranches : 2;
   const stubVal = existing ? existing.stubHeight : 34;
-  const thickVal = existing ? (existing.strokeWidth || 2) : 2;
+  const thickVal = existing ? (existing.strokeWidth ?? 2) : 2;
 
   showModal(`
     <h3>🌳 वंशावळ (Family Tree) Connector</h3>
@@ -491,8 +497,8 @@ function openTreeBuilderModal(isEditing = false) {
       <input id="ftStubH" type="number" min="3" max="140" value="${stubVal}" style="width:65px">
     </div>
     <div class="modal-row">
-      <span>रेषेची जाडी (Line Thickness px):</span>
-      <input id="ftThick" type="number" min="1" max="6" value="${thickVal}" style="width:65px">
+      <span>रेषेची जाडी (0.1 ते 15):</span>
+      <input id="ftThick" type="number" min="0.1" max="15" step="0.1" value="${thickVal}" style="width:65px">
     </div>
     <div class="modal-actions">
       <button onclick="closeModal()">Cancel</button>
@@ -505,7 +511,7 @@ function saveFamilyTreeConnector(isUpdate) {
   const topBranches = Math.max(0, Math.min(10, parseInt(document.getElementById('ftTopCount').value, 10) || 0));
   const botBranches = Math.max(1, Math.min(12, parseInt(document.getElementById('ftBotCount').value, 10) || 2));
   const stubHeight = Math.max(3, Math.min(140, parseInt(document.getElementById('ftStubH').value, 10) || 12));
-  const strokeWidth = Math.max(1, Math.min(6, parseInt(document.getElementById('ftThick').value, 10) || 2));
+  const strokeWidth = clampLineThickness(document.getElementById('ftThick').value);
 
   pushUndo();
   if (isUpdate && selectedEl && selectedEl.item.type === 'familyTree') {
@@ -1032,7 +1038,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
   } else if (item.type === 'customShape' || item.type === 'borderFrame') {
     const strokeCol = item.stroke || '#000000';
     const fillCol = item.type === 'borderFrame' ? 'none' : (item.fill || '#ffffff');
-    const sw = item.strokeWidth || 2;
+    const sw = clampLineThickness(item.strokeWidth ?? 2);
     el.innerHTML = `
       <svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${sw}" vector-effect="non-scaling-stroke">
         ${item.svgMarkup}
@@ -1069,7 +1075,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     item.h = totalH;
     el.style.height = totalH + 'px';
 
-    const sw = item.strokeWidth || 2;
+    const sw = clampLineThickness(item.strokeWidth ?? 2);
     const strokeCol = item.stroke || '#000000';
     const topCount = item.topBranches ?? 1;
     const botCount = item.botBranches ?? 2;
@@ -1801,15 +1807,16 @@ function openRoundedModal() {
 
 function openFillStrokeModal() {
   if (!selectedEl || selectedEl.item.locked) return;
+  const curThick = clampLineThickness(selectedEl.item.strokeWidth ?? 2);
   showModal(`
     <h3>Fill and Stroke</h3>
     <div class="modal-row"><span>Fill Color:</span><input id="fsFill" type="color" value="${selectedEl.item.fill && selectedEl.item.fill !== 'none' ? selectedEl.item.fill : '#ffffff'}"></div>
     <div class="modal-row"><span>Transparent Fill:</span><input id="fsNoFill" type="checkbox" ${selectedEl.item.fill === 'none' ? 'checked' : ''}></div>
     <div class="modal-row"><span>Stroke Color:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div>
-    <div class="modal-row"><span>Stroke Width (px):</span><input id="fsThick" type="number" min="1" max="8" value="${selectedEl.item.strokeWidth||2}" style="width:60px"></div>
+    <div class="modal-row"><span>Stroke Width (0.1 - 15):</span><input id="fsThick" type="number" min="0.1" max="15" step="0.1" value="${curThick}" style="width:65px"></div>
     <div class="modal-actions">
       <button onclick="closeModal()">Cancel</button>
-      <button onclick="selectedEl.item.fill=document.getElementById('fsNoFill').checked?'none':document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;selectedEl.item.strokeWidth=+document.getElementById('fsThick').value||2;closeModal();renderPage();">OK</button>
+      <button onclick="selectedEl.item.fill=document.getElementById('fsNoFill').checked?'none':document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;selectedEl.item.strokeWidth=clampLineThickness(document.getElementById('fsThick').value);closeModal();renderPage();">OK</button>
     </div>
   `);
 }
