@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Untitled-1 - Adobe PageMaker 7.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Tiro+Devanagari+Marathi:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -20,6 +23,10 @@
         <button onclick="document.getElementById('openFileInput').click()">Open Project Backup... <span>Ctrl+O</span></button>
         <button onclick="openRecentModal()">Recent Publications</button>
         <button onclick="closePublication()">Close <span>Ctrl+W</span></button>
+        <div class="sep"></div>
+        <button onclick="exportChangesAll()">Export changes.all (1-Click)</button>
+        <button onclick="document.getElementById('loadChangesAllInput').click()">Load changes.all File...</button>
+        <button onclick="clearSavedCache()">Clear Saved Cache</button>
         <div class="sep"></div>
         <button onclick="saveJSON()">Save (Clean PDF) <span>Ctrl+S</span></button>
         <button onclick="saveAsJSON()">Save As (Clean PDF)... <span>Shift+Ctrl+S</span></button>
@@ -44,6 +51,7 @@
         <button onclick="cutItem()">Cut <span>Ctrl+X</span></button>
         <button onclick="copyItem()">Copy <span>Ctrl+C</span></button>
         <button onclick="pasteItem()">Paste <span>Ctrl+V</span></button>
+        <button onclick="duplicateSelected()">Duplicate <span>Ctrl+D</span></button>
         <button onclick="openPasteMultiple()">Paste Multiple...</button>
         <button onclick="deleteSelected()">Clear <span>Del</span></button>
         <div class="sep"></div>
@@ -99,6 +107,7 @@
         <button onclick="arrangeItem('back')">Send Behind Text (Back)</button>
         <div class="sep"></div>
         <button onclick="openAlignObjectsModal()">Align Objects...</button>
+        <button onclick="centerSelectedOnPage()">Center on Page</button>
         <button onclick="groupSelected()">Group <span>Ctrl+G</span></button>
         <button onclick="ungroupSelected()">Ungroup <span>Shift+Ctrl+G</span></button>
         <button onclick="toggleLock()">Lock / Unlock Position <span>Ctrl+L</span></button>
@@ -156,6 +165,8 @@
   <div class="touch-strip">
     <button id="btnMultiTouch" onclick="toggleMultiSelectMode()">+ Multi</button>
     <button onclick="editSelectedTextNow()">✎ Edit Text</button>
+    <button id="btnPositionBar" onclick="togglePositionDrawer()">⌖ Position</button>
+    <button onclick="duplicateSelected()">⧉ Duplicate</button>
     <button onclick="openShapesGallery()">❖ Shapes (A-Z)</button>
     <button onclick="openTreeBuilderModal()">🌳 वंशावळ</button>
     <button onclick="openBorderFramesModal()">🖼 Borders</button>
@@ -163,7 +174,44 @@
     <button onclick="fitBoxToPageMargin()">⬜ Fit Margin</button>
     <button onclick="undoAction()">↶ Undo</button>
     <button onclick="deleteSelected()">🗑 Del</button>
+    <button class="btn-changes-export" onclick="exportChangesAll()">⬇ changes.all</button>
+    <button onclick="document.getElementById('loadChangesAllInput').click()">📂 Load .all</button>
+    <button onclick="clearSavedCache()">🧹 Clear Cache</button>
     <button onclick="saveJSON()">📄 PDF</button>
+  </div>
+
+  <!-- PixelLab Style Position & 0.1 / 0.10 px Fine Nudge Bar -->
+  <div class="position-drawer" id="positionDrawer" style="display:none;">
+    <div class="pos-block">
+      <span class="pos-lbl">९-पॉइंट स्थान (Page Align):</span>
+      <div class="pos-9-grid">
+        <button onclick="alignSelectedTo9Point('top-left')" title="डावीकडे वर">↖ Top-L</button>
+        <button onclick="alignSelectedTo9Point('top-center')" title="मध्यभागी वर">↑ Top-C</button>
+        <button onclick="alignSelectedTo9Point('top-right')" title="उजवीकडे वर">↗ Top-R</button>
+        <button onclick="alignSelectedTo9Point('mid-left')" title="डावीकडे मध्ये">← Mid-L</button>
+        <button class="center-page-btn" onclick="centerSelectedOnPage()" title="अचूक पानाच्या मध्यभागी">✚ Center on Page</button>
+        <button onclick="alignSelectedTo9Point('mid-right')" title="उजवीकडे मध्ये">→ Mid-R</button>
+        <button onclick="alignSelectedTo9Point('bot-left')" title="डावीकडे खाली">↙ Bot-L</button>
+        <button onclick="alignSelectedTo9Point('bot-center')" title="मध्यभागी खाली">↓ Bot-C</button>
+        <button onclick="alignSelectedTo9Point('bot-right')" title="उजवीकडे खाली">↘ Bot-R</button>
+      </div>
+    </div>
+    <div class="pos-block">
+      <span class="pos-lbl">सूक्ष्म सरकवा (0.1 / 0.10 px):</span>
+      <div class="nudge-row">
+        <select id="nudgeStepSelect" title="सरकवण्याचे अंतर">
+          <option value="0.1" selected>0.1 px</option>
+          <option value="0.10">0.10 px</option>
+          <option value="1">1 px</option>
+          <option value="5">5 px</option>
+        </select>
+        <button onclick="nudgeSelectedFine(-1, 0)" title="डावीकडे">◀</button>
+        <button onclick="nudgeSelectedFine(0, -1)" title="वर">▲</button>
+        <button onclick="nudgeSelectedFine(0, 1)" title="खाली">▼</button>
+        <button onclick="nudgeSelectedFine(1, 0)" title="उजवीकडे">▶</button>
+        <span id="posReadout" class="pos-readout">X: 0.00 | Y: 0.00</span>
+      </div>
+    </div>
   </div>
 
   <div class="main-desk">
@@ -263,9 +311,12 @@
       <div class="cp-stack">
         <div class="cp-row">
           <select id="fontFamily" onchange="applyFormat()">
+            <option value="'Noto Sans Devanagari', Mangal, sans-serif">Noto Sans Devanagari (मराठी)</option>
+            <option value="'Mukta', sans-serif">Mukta (मुक्ता मराठी)</option>
+            <option value="'Tiro Devanagari Marathi', serif">Tiro Devanagari Marathi</option>
+            <option value="Mangal, Kokila, sans-serif">Mangal / Kokila</option>
             <option value="'Times New Roman', serif">Times New Roman</option>
             <option value="Tahoma, Arial, sans-serif">Tahoma</option>
-            <option value="'Noto Sans Devanagari', Mangal, sans-serif">Marathi / Devanagari</option>
             <option value="Georgia, serif">Georgia</option>
             <option value="'Courier New', monospace">Courier New</option>
           </select>
@@ -276,6 +327,16 @@
         </div>
         <div class="cp-row">
           <label>Size:<input type="number" id="fontSize" value="12" min="6" max="140" onchange="applyFormat()" /></label>
+          <div class="quick-size-strip">
+            <button type="button" onclick="setQuickFontSize(8)">8</button>
+            <button type="button" onclick="setQuickFontSize(10)">10</button>
+            <button type="button" onclick="setQuickFontSize(11)">11</button>
+            <button type="button" onclick="setQuickFontSize(12)">12</button>
+            <button type="button" onclick="setQuickFontSize(14)">14</button>
+            <button type="button" onclick="setQuickFontSize(16)">16</button>
+            <button type="button" onclick="setQuickFontSize(18)">18</button>
+            <button type="button" onclick="setQuickFontSize(24)">24</button>
+          </div>
           <label>Lead:<input type="number" id="lineLeading" value="14.4" step="0.5" onchange="applyFormat()" /></label>
           <label>Track:<select id="trackPreset" onchange="applyTracking()">
             <option value="0">Normal</option>
@@ -305,19 +366,19 @@
 
     <div class="cp-stack">
       <div class="cp-row">
-        <label>X:<input type="number" id="objX" value="0" onchange="applyPos()" /></label>
+        <label>X:<input type="number" id="objX" step="0.1" value="0" onchange="applyPos()" /></label>
         <label>W:<input type="number" id="objW" value="100" onchange="applyDimensions()" /></label>
         <label>Rot:<input type="number" id="rotateDeg" value="0" onchange="applyFormat()" /></label>
       </div>
       <div class="cp-row">
-        <label>Y:<input type="number" id="objY" value="0" onchange="applyPos()" /></label>
+        <label>Y:<input type="number" id="objY" step="0.1" value="0" onchange="applyPos()" /></label>
         <label>H:<input type="number" id="objH" value="100" onchange="applyDimensions()" /></label>
         <label>Skew:<input type="number" id="skewDeg" value="0" onchange="applyFormat()" /></label>
       </div>
     </div>
   </div>
 
-  <!-- Bottom Page Bar -->
+  <!-- Bottom Page Bar (Blank Main Page + Saved Changed Pages from changes.all) -->
   <div class="page-bar">
     <div class="master-pair">
       <button class="pm-page-icon master-icon" id="btnMasterL" onclick="switchToMaster()" title="Left Master Page">L</button>
@@ -327,6 +388,9 @@
     <div class="page-tabs-scroll" id="pageTabs"></div>
     <button class="page-nav-btn" onclick="nextPage()">▶</button>
     <button class="page-nav-btn" onclick="addPage()">+ Page</button>
+    <span class="changes-strip-sep">|</span>
+    <span class="changes-strip-lbl" title="changes/changes.all मधील बदललेली पेजेस">Saved Changes:</span>
+    <div class="page-tabs-scroll" id="changedPagesTabs"></div>
     <select id="zoomSelect" onchange="setZoom(this.value)">
       <option value="0.5">50%</option>
       <option value="0.75">75%</option>
@@ -362,6 +426,8 @@
     </div>
     <button class="cm-highlight" onclick="fitBoxToPageMargin(); hideContextMenu();">⬜ Fit to Page Margin (Pink)</button>
     <button class="cm-highlight-col" onclick="fitBoxToColumnMargin(); hideContextMenu();">▥ Fit to Column Margin</button>
+    <button onclick="centerSelectedOnPage(); hideContextMenu();">✚ Center on Page</button>
+    <button onclick="duplicateSelected(); hideContextMenu();">⧉ Duplicate</button>
     <button id="cmEditShapeTextBtn" onclick="editShapeTextNow(); hideContextMenu();">✎ Write Text Inside Shape</button>
     <button id="cmTreeConfigBtn" style="display:none;" onclick="openTreeBuilderModal(true); hideContextMenu();">🌳 Edit वंशावळ Branches / Stubs</button>
     <button onclick="arrangeItem('back'); hideContextMenu();">⬇ Send Behind Text (Back)</button>
@@ -377,6 +443,7 @@
   </div>
 
   <input type="file" id="openFileInput" accept=".json,.pmd" style="display:none;" onchange="loadJSON(event)" />
+  <input type="file" id="loadChangesAllInput" accept=".all,.json" style="display:none;" onchange="loadChangesAllFromFile(event)" />
   <input type="file" id="placeFileInput" accept=".txt,.csv,.json,image/*" style="display:none;" onchange="placeExternalFile(event)" />
   <input type="file" id="quickImageInput" accept="image/*" style="display:none;" onchange="placeExternalFile(event)" />
 
