@@ -93,7 +93,7 @@ function toggleMultiSelectMode() {
 }
 
 function editSelectedTextNow() {
-  if (!selectedEl) return;
+  if (!selectedEl || selectedEl.item.locked) return;
   const isTextOrFrame = selectedEl.item.type === 'text' || selectedEl.item.type.endsWith('Frame') || selectedEl.item.isFrame;
   if (!isTextOrFrame) return;
   selectedEl.el.contentEditable = 'true';
@@ -324,7 +324,7 @@ function setBoxSizeDirect(dim, rawVal) {
 
 /* Tool 1: Fit Selected Box to Pink Page Margin */
 function fitBoxToPageMargin() {
-  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा.');
+  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
   pushUndo();
   const pW = state.orientation === 'Tall' ? state.width : state.height;
   const pH = state.orientation === 'Tall' ? state.height : state.width;
@@ -337,7 +337,7 @@ function fitBoxToPageMargin() {
 
 /* Tool 2: Fit Selected Box to Current Column Margin */
 function fitBoxToColumnMargin() {
-  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा.');
+  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
   pushUndo();
   const pW = state.orientation === 'Tall' ? state.width : state.height;
   const pH = state.orientation === 'Tall' ? state.height : state.width;
@@ -461,13 +461,15 @@ function updateSelectionVisuals() {
     dom.classList.toggle('selected', active);
     dom.querySelectorAll('.sel-handle, .windowshade-top, .windowshade-bot').forEach(h => h.remove());
     if (active && item) {
-      ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
-        const h = document.createElement('div');
-        h.className = `sel-handle h-${dir}`;
-        h.dataset.dir = dir;
-        attach8HandleResize(h, dom, item);
-        dom.appendChild(h);
-      });
+      if (!item.locked) {
+        ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
+          const h = document.createElement('div');
+          h.className = `sel-handle h-${dir}`;
+          h.dataset.dir = dir;
+          attach8HandleResize(h, dom, item);
+          dom.appendChild(h);
+        });
+      }
       const ws1 = document.createElement('div'); ws1.className = 'windowshade-top'; dom.appendChild(ws1);
       const ws2 = document.createElement('div'); ws2.className = 'windowshade-bot';
       if (dom.scrollHeight > dom.clientHeight + 2) {
@@ -573,7 +575,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     let html = '<table>';
     for (let r = 0; r < (item.rows || 3); r++) {
       html += '<tr>';
-      for (let c = 0; c < (item.cols || 3); c++) html += `<td contenteditable="true">R${r + 1}C${c + 1}</td>`;
+      for (let c = 0; c < (item.cols || 3); c++) html += `<td contenteditable="${isLocked ? 'false' : 'true'}">R${r + 1}C${c + 1}</td>`;
       html += '</tr>';
     }
     html += '</table>';
@@ -622,10 +624,10 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         el.contentEditable = 'true';
         el.focus();
       });
-      el.addEventListener('input', () => { item.text = el.textContent; persistLocal(); });
+      el.addEventListener('input', () => { if (!isLocked) { item.text = el.textContent; persistLocal(); } });
       el.addEventListener('blur', () => {
         el.contentEditable = 'false';
-        item.text = el.textContent;
+        if (!isLocked) item.text = el.textContent;
         switchActiveTool('pointer');
         persistLocal();
         updateSelectionVisuals();
@@ -635,7 +637,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     el.addEventListener('pointerdown', (e) => {
       if (el.isContentEditable) return;
       if (e.target.classList && e.target.classList.contains('sel-handle')) return;
-      e.stopPropagation();
+      // Do not intercept multi-touch pinch zoom gestures
+      if (!e.isPrimary) return;
 
       if (e.shiftKey || multiSelectTouch) {
         selectedIds = selectedIds.includes(item.id) ? selectedIds.filter(id => id !== item.id) : [...selectedIds, item.id];
@@ -654,13 +657,16 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('rotateDeg').value = item.rotate || 0;
       document.getElementById('skewDeg').value = item.skew || 0;
 
-      // Long-Press in middle of Text Box / Object opens Box Control Toolbar
-      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 500);
+      // Long-Press opens Box Control Toolbar (also allows unlocking)
+      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
       const cancelLp = () => clearTimeout(lpTimer);
       window.addEventListener('pointermove', cancelLp, { once: true });
       window.addEventListener('pointerup', cancelLp, { once: true });
 
+      // When locked: allow pinch-zoom & scroll without moving/resizing box
       if (isLocked) return;
+
+      e.stopPropagation();
       pushUndo();
 
       const sx = e.clientX, sy = e.clientY;
@@ -674,6 +680,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       const ySnaps = [state.marginTop, page.offsetHeight - state.marginBottom, ...state.hGuides];
 
       function onMove(ev) {
+        if (!ev.isPrimary) { clearTimeout(lpTimer); return; }
         if (Math.abs(ev.clientX - sx) > 5 || Math.abs(ev.clientY - sy) > 5) clearTimeout(lpTimer);
         if (currentTool === 'rotate') {
           item.rotate = Math.round(origRot + (ev.clientX - sx));
@@ -718,6 +725,7 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
 
 /* Single-Box Creation Guard: Automatically reverts to Pointer after creating 1 box */
 page.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary) return;
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
   if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop') {
     selectedIds = []; selectedEl = null; updateSelectionVisuals();
@@ -792,7 +800,7 @@ function applyParaProps() {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
-    if (!selectedIds.includes(it.id)) return;
+    if (!selectedIds.includes(it.id) || it.locked) return;
     it.leftIndent = +document.getElementById('pLeftInd').value || 0;
     it.firstIndent = +document.getElementById('pFirstInd').value || 0;
     it.rightIndent = +document.getElementById('pRightInd').value || 0;
@@ -806,7 +814,7 @@ function applyTracking() {
   if (!selectedIds.length) return;
   pushUndo();
   const tr = parseFloat(document.getElementById('trackPreset').value) || 0;
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.tracking = tr; });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.tracking = tr; });
   renderPage();
 }
 
@@ -831,14 +839,14 @@ function applyDimensions() {
 function toggleProp(prop) {
   if (!selectedIds.length) return;
   pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it[prop] = !it[prop]; });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it[prop] = !it[prop]; });
   renderPage();
 }
 function toggleFlip(prop) { toggleProp(prop); }
 function setAlign(al) {
   if (!selectedIds.length) return;
   pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.align = al; });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.align = al; });
   renderPage();
 }
 
@@ -846,7 +854,7 @@ function resetTypeStyle() {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
-    if (selectedIds.includes(it.id)) {
+    if (selectedIds.includes(it.id) && !it.locked) {
       Object.assign(it, { bold: false, italic: false, underline: false, strike: false, reverse: false, allcaps: false, smallcaps: false, superscript: false, subscript: false });
     }
   });
@@ -857,19 +865,19 @@ function applyParagraphStyle(name) {
   const st = state.styles[name];
   if (!st || !selectedIds.length) return;
   pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) Object.assign(it, st); });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) Object.assign(it, st); });
   renderPage();
 }
 
 function applyList(mode) {
-  if (!selectedEl || !selectedEl.item.text) return;
+  if (!selectedEl || !selectedEl.item.text || selectedEl.item.locked) return;
   pushUndo();
   selectedEl.item.text = selectedEl.item.text.split('\n').map((line, i) => mode === 'bullet' ? `• ${line}` : `${i + 1}. ${line}`).join('\n');
   renderPage();
 }
 
 function applyDropCap() {
-  if (!selectedEl || !selectedEl.item.text) return;
+  if (!selectedEl || !selectedEl.item.text || selectedEl.item.locked) return;
   pushUndo();
   selectedEl.item.size = (selectedEl.item.size || 12) + 8;
   selectedEl.item.bold = true;
@@ -888,14 +896,14 @@ function insertAutoPageNumMarker() {
 }
 
 function convertFrameGraphic() {
-  if (!selectedEl) return;
+  if (!selectedEl || selectedEl.item.locked) return;
   pushUndo();
   selectedEl.item.isFrame = !selectedEl.item.isFrame;
   renderPage();
 }
 
 function balanceColumns() {
-  const txtItems = getActiveItems().filter(i => i.type === 'text');
+  const txtItems = getActiveItems().filter(i => i.type === 'text' && !i.locked);
   if (txtItems.length < 2) return alert('Column balance साठी किमान २ मजकूर ब्लॉक्स असावेत.');
   const avgH = Math.round(txtItems.reduce((s, i) => s + (i.h || 100), 0) / txtItems.length);
   txtItems.forEach(i => i.h = avgH);
@@ -936,7 +944,7 @@ function arrangeItem(dir) {
 
 function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); }
 function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); }
-function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.rotate = 0; it.skew = 0; it.flipH = false; it.flipV = false; } }); renderPage(); }
+function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) { it.rotate = 0; it.skew = 0; it.flipH = false; it.flipV = false; } }); renderPage(); }
 
 function maskSelected() {
   if (selectedIds.length < 2) return alert('+ Multi दाबून किमान २ ऑब्जेक्ट्स निवडा.');
@@ -983,7 +991,7 @@ function pasteItem() {
   if (!clipboardItem) return;
   pushUndo();
   const c = JSON.parse(JSON.stringify(clipboardItem));
-  c.id = Date.now() + Math.random(); c.x += 18; c.y += 18;
+  c.id = Date.now() + Math.random(); c.x += 18; c.y += 18; c.locked = false;
   getActiveItems().push(c); selectedIds = [c.id]; renderPage();
 }
 function selectAllItems() { selectedIds = getActiveItems().map(i => i.id); updateSelectionVisuals(); }
@@ -1072,7 +1080,10 @@ function renderPageTabs() {
 
 function setZoom(val) {
   const z = Math.min(4, Math.max(0.25, parseFloat(val) || 1));
-  document.getElementById('zoomSelect').value = String(z);
+  const sel = document.getElementById('zoomSelect');
+  if (Array.from(sel.options).some(o => parseFloat(o.value) === z)) {
+    sel.value = String(z);
+  }
   document.getElementById('pageStage').style.transform = `scale(${z})`;
   renderPage();
 }
@@ -1169,7 +1180,7 @@ function openBookModal() {
 }
 
 function openParagraphRulesModal() {
-  if (!selectedEl) return alert('Text Block निवडा.');
+  if (!selectedEl || selectedEl.item.locked) return;
   showModal(`
     <h3>Paragraph Rules</h3>
     <div class="modal-row"><span>Rule Above (px):</span><input id="prTop" type="number" min="0" max="12" value="${selectedEl.item.ruleTop||0}" style="width:60px"></div>
@@ -1191,7 +1202,7 @@ function openIndentsModal() {
     </div>
     <div class="modal-actions">
       <button onclick="state.tabStops=[];openIndentsModal();">Reset Tabs</button>
-      <button onclick="if(selectedEl&&selectedEl.item.text){const ld=document.getElementById('tabLeader').value;selectedEl.item.text+=(ld==='none'?'    ':ld);}closeModal();renderPage();">Insert Tab</button>
+      <button onclick="if(selectedEl&&selectedEl.item.text&&!selectedEl.item.locked){const ld=document.getElementById('tabLeader').value;selectedEl.item.text+=(ld==='none'?'    ':ld);}closeModal();renderPage();">Insert Tab</button>
       <button onclick="closeModal()">Close</button>
     </div>
   `);
@@ -1282,7 +1293,7 @@ function createIndexBlock() {
 }
 
 function openChangeCaseModal() {
-  if (!selectedEl || !selectedEl.item.text) return;
+  if (!selectedEl || !selectedEl.item.text || selectedEl.item.locked) return;
   showModal(`<h3>Change Case</h3><div class="modal-actions"><button onclick="selectedEl.item.text=selectedEl.item.text.toUpperCase();closeModal();renderPage();">UPPERCASE</button><button onclick="selectedEl.item.text=selectedEl.item.text.toLowerCase();closeModal();renderPage();">lowercase</button><button onclick="closeModal()">Cancel</button></div>`);
 }
 
@@ -1291,7 +1302,7 @@ function openLinksManager() {
 }
 
 function openFrameOptionsModal() {
-  if (!selectedEl) return;
+  if (!selectedEl || selectedEl.item.locked) return;
   showModal(`<h3>Frame Options</h3><div class="modal-row"><span>Inset Padding (px):</span><input id="frPad" type="number" value="6" style="width:60px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.el.style.padding=document.getElementById('frPad').value+'px';closeModal();">OK</button></div>`);
 }
 
@@ -1300,12 +1311,12 @@ function openColumnGuide() {
 }
 
 function openPolygonModal() {
-  if (!selectedEl) return;
+  if (!selectedEl || selectedEl.item.locked) return;
   showModal(`<h3>Polygon Settings</h3><div class="modal-row"><span>Sides:</span><input id="pSides" type="number" min="3" max="24" value="${selectedEl.item.sides||6}" style="width:65px"></div><div class="modal-row"><span>Inset (%):</span><input id="pInset" type="number" min="0" max="80" value="${selectedEl.item.inset||0}" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.sides=+document.getElementById('pSides').value||6;selectedEl.item.inset=+document.getElementById('pInset').value||0;closeModal();renderPage();">OK</button></div>`);
 }
 
 function openRoundedModal() {
-  if (!selectedEl) return;
+  if (!selectedEl || selectedEl.item.locked) return;
   showModal(`<h3>Rounded Corners</h3><div class="modal-row"><span>Radius (px):</span><input id="rVal" type="number" min="0" max="90" value="${selectedEl.item.radius||12}" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.radius=+document.getElementById('rVal').value||0;closeModal();renderPage();">OK</button></div>`);
 }
 
@@ -1315,7 +1326,7 @@ function openTextWrapModal() {
 }
 
 function openFillStrokeModal() {
-  if (!selectedEl) return;
+  if (!selectedEl || selectedEl.item.locked) return;
   showModal(`<h3>Fill and Stroke</h3><div class="modal-row"><span>Fill:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div><div class="modal-row"><span>Stroke:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>`);
 }
 
@@ -1330,7 +1341,7 @@ function runPasteMult() {
   pushUndo();
   for (let i = 1; i <= n; i++) {
     const c = JSON.parse(JSON.stringify(clipboardItem));
-    c.id = Date.now() + Math.random(); c.x += dx * i; c.y += dy * i;
+    c.id = Date.now() + Math.random(); c.x += dx * i; c.y += dy * i; c.locked = false;
     getActiveItems().push(c);
   }
   closeModal(); renderPage();
@@ -1347,11 +1358,11 @@ function openRemovePagesModal() {
   showModal(`<h3>Remove Pages</h3><div class="modal-row"><span>From:</span><input id="rmF" type="number" value="1" style="width:55px"><span>Through:</span><input id="rmT" type="number" value="1" style="width:55px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const f=Math.max(1,+document.getElementById('rmF').value),t=Math.min(state.pages.length,+document.getElementById('rmT').value);if(state.pages.length-(t-f+1)>=1){state.pages.splice(f-1,t-f+1);state.currentPage=0;}closeModal();renderPage();">OK</button></div>`);
 }
 function openAlignObjectsModal() {
-  showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>i.x=state.marginInside);closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>i.y=state.marginTop);closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
+  showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.x=state.marginInside;});closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.y=state.marginTop;});closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
 }
 function openPreferences() { showModal(`<h3>Preferences</h3><p>1/16" Rulers | Snap: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 function openPrintModal() { showModal(`<h3>Print Document</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`); }
-function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`); }
+function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text&&!i.locked)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`); }
 function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Touch & Desktop Publishing Web Studio.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
 function runWordCounter() {
@@ -1368,7 +1379,7 @@ function toggleStoryView() {
     se.style.display = 'flex'; pb.style.display = 'none';
   } else {
     const parts = ta.value.split('\n---\n');
-    const objs = getActiveItems().filter(i => i.type === 'text');
+    const objs = getActiveItems().filter(i => i.type === 'text' && !i.locked);
     parts.forEach((t, idx) => { if (objs[idx]) objs[idx].text = t; });
     se.style.display = 'none'; pb.style.display = 'flex'; renderPage();
   }
@@ -1421,10 +1432,10 @@ function openFloatingDock(tab) {
 function applySwatch(col, target) {
   if (target === 'stroke') {
     state.activeStroke = col;
-    getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.stroke = col; });
+    getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.stroke = col; });
   } else {
     state.activeFill = col;
-    getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.fill = col; });
+    getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.fill = col; });
   }
   renderPage();
 }
@@ -1472,7 +1483,7 @@ function renderDock() {
       <div class="panel-box">
         <h4>Library</h4>
         <button onclick="if(selectedEl){state.library.push(JSON.parse(JSON.stringify(selectedEl.item)));renderDock();}else alert('ऑब्जेक्ट निवडा.');" style="margin-bottom:5px;">+ Add Selected</button>
-        ${state.library.map((it, i) => `<div class="list-row"><span>${it.type}</span><button onclick="const c=JSON.parse(JSON.stringify(state.library[${i}]));c.id=Date.now()+Math.random();c.x+=20;c.y+=20;getActiveItems().push(c);renderPage();">Place</button></div>`).join('') || '<p>Library रिकामी आहे.</p>'}
+        ${state.library.map((it, i) => `<div class="list-row"><span>${it.type}</span><button onclick="const c=JSON.parse(JSON.stringify(state.library[${i}]));c.id=Date.now()+Math.random();c.x+=20;c.y+=20;c.locked=false;getActiveItems().push(c);renderPage();">Place</button></div>`).join('') || '<p>Library रिकामी आहे.</p>'}
       </div>
     `;
   } else if (activeDockTab === 'hyperlinks') {
@@ -1484,7 +1495,7 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>बॉक्सवर दाबून धरल्यास Width/Height (+/-), Fit to Page Margin आणि Fit to Column Margin टूलबार उघडतो.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>बॉक्स लॉक केल्यावर जागा/आकार बदलत नाही, पण बोटाने पिंच झूम आणि मजकूर पाहणे मोकळे राहते.</p></div>`;
   } else {
     body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
@@ -1548,7 +1559,7 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && !e.shiftKey && k === 'y') { e.preventDefault(); openIndexEntryModal(); }
   else if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); zoomStep(0.25); }
   else if (ctrl && k === '-') { e.preventDefault(); zoomStep(-0.25); }
-  else if (ctrl && k === '0') { e.preventDefault(); setZoom(0.75); }
+  else if (ctrl && k === '0') { e.preventDefault(); setZoom(1); }
   else if (ctrl && k === '1') { e.preventDefault(); setZoom(1); }
   else if (ctrl && k === '2') { e.preventDefault(); setZoom(2); }
   else if (ctrl && k === '4') { e.preventDefault(); setZoom(4); }
