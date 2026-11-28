@@ -368,26 +368,31 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
   });
 });
 
-/* Drag Ruler Guides from Top Ruler */
-document.querySelector('.ruler-top').addEventListener('mousedown', (e) => {
+document.getElementById('rulerTop').addEventListener('mousedown', () => {
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-  function onDragGuide(ev) {
-    const y = Math.round((ev.clientY - rect.top) / zoom);
-    if (y >= 0 && y <= page.offsetHeight) {
-      document.getElementById('statusBar').textContent = `Guide Y: ${y}px (Release to drop)`;
-    }
-  }
   function onDropGuide(ev) {
     const y = Math.round((ev.clientY - rect.top) / zoom);
     if (y >= 0 && y <= page.offsetHeight) {
       state.hGuides.push(y);
       renderPage();
     }
-    window.removeEventListener('mousemove', onDragGuide);
     window.removeEventListener('mouseup', onDropGuide);
   }
-  window.addEventListener('mousemove', onDragGuide);
+  window.addEventListener('mouseup', onDropGuide);
+});
+
+document.getElementById('rulerLeft').addEventListener('mousedown', () => {
+  const rect = page.getBoundingClientRect();
+  const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+  function onDropGuide(ev) {
+    const x = Math.round((ev.clientX - rect.left) / zoom);
+    if (x >= 0 && x <= page.offsetWidth) {
+      state.vGuides.push(x);
+      renderPage();
+    }
+    window.removeEventListener('mouseup', onDropGuide);
+  }
   window.addEventListener('mouseup', onDropGuide);
 });
 
@@ -874,8 +879,11 @@ function openFindChangeModal() {
 }
 function openBookletInfo() { showModal(`<h3>Build Booklet</h3><p>Facing pages व Printer spreads नुसार पुस्तक मांडणी करता येते.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 function openAboutModal() { showModal(`<h3>About Adobe PageMaker® 7.0 Web Studio</h3><p>Desktop Publishing workspace with 14 tools, Master Pages, Layers, Colors, Styles, TOC, Index & Story Editor.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
+function openPdfNotesModal() {
+  showModal(`<h3>PDF Complete Notes (Pages 1–48)</h3><p>1-2: Intro & Parts | 3-4: Document Setup & Palettes | 5-7: Save/Open/Print | 8-13: Type, Bullets, Styles, TOC, Index | 14-29: Place, Table, RTF, Frame, Align, Group, Library, Text Wrap, Lock, Mask, Polygon, Rounded Corners, Nonprinting | 30-37: Layout, Master Page (Ctrl+Alt+P), Tabs, Layers | 38-48: Full Shortcuts.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
+}
 function openShortcutsModal() {
-  showModal(`<h3>Keyboard Shortcuts</h3><p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/X/C/V/A/E | Ctrl+G/L/6/8/9 | Ctrl+0/1/2/4/5/7</p><div class="modal-actions"><button onclick="closeModal()">Close</button></div>`);
+  showModal(`<h3>Keyboard Shortcuts</h3><p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z/X/C/V/A/E | Ctrl+G/L/6/8/9/J/B | Ctrl+0/1/2/4/5/7</p><div class="modal-actions"><button onclick="closeModal()">Close</button></div>`);
 }
 
 function runWordCounter() {
@@ -903,7 +911,7 @@ function createTOCBlock() {
 }
 function toggleStoryView() {
   storyMode = !storyMode;
-  const se = document.getElementById('storyEditor'), pb = document.getElementById('pasteboard'), ta = document.getElementById('storyTextarea');
+  const se = document.getElementById('storyEditor'), pb = document.getElementById('pasteboard-body') || document.getElementById('pasteboard'), ta = document.getElementById('storyTextarea');
   if (storyMode) {
     ta.value = getActiveItems().filter(i => i.type === 'text').map(i => i.text).join('\n---\n');
     se.style.display = 'flex'; pb.style.display = 'none';
