@@ -67,6 +67,14 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
+function syncMasterButtons() {
+  const active = !!state.isMaster;
+  const lBtn = document.getElementById('btnMasterL');
+  const rBtn = document.getElementById('btnMasterR');
+  if (lBtn) lBtn.classList.toggle('active', active);
+  if (rBtn) rBtn.classList.toggle('active', active);
+}
+
 function switchActiveTool(toolName) {
   currentTool = toolName;
   document.querySelectorAll('.tool-btn').forEach(b => {
@@ -322,7 +330,6 @@ function setBoxSizeDirect(dim, rawVal) {
   renderPage();
 }
 
-/* Tool 1: Fit Selected Box to Pink Page Margin */
 function fitBoxToPageMargin() {
   if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
   pushUndo();
@@ -335,7 +342,6 @@ function fitBoxToPageMargin() {
   renderPage();
 }
 
-/* Tool 2: Fit Selected Box to Current Column Margin */
 function fitBoxToColumnMargin() {
   if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
   pushUndo();
@@ -441,6 +447,7 @@ function renderPage() {
     document.getElementById('objH').value = selectedEl.item.h || selectedEl.el.offsetHeight;
   }
 
+  syncMasterButtons();
   updateSelectionVisuals();
 
   const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
@@ -637,7 +644,6 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     el.addEventListener('pointerdown', (e) => {
       if (el.isContentEditable) return;
       if (e.target.classList && e.target.classList.contains('sel-handle')) return;
-      // Do not intercept multi-touch pinch zoom gestures
       if (!e.isPrimary) return;
 
       if (e.shiftKey || multiSelectTouch) {
@@ -657,13 +663,11 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('rotateDeg').value = item.rotate || 0;
       document.getElementById('skewDeg').value = item.skew || 0;
 
-      // Long-Press opens Box Control Toolbar (also allows unlocking)
       const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
       const cancelLp = () => clearTimeout(lpTimer);
       window.addEventListener('pointermove', cancelLp, { once: true });
       window.addEventListener('pointerup', cancelLp, { once: true });
 
-      // When locked: allow pinch-zoom & scroll without moving/resizing box
       if (isLocked) return;
 
       e.stopPropagation();
@@ -723,7 +727,7 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
   });
 });
 
-/* Single-Box Creation Guard: Automatically reverts to Pointer after creating 1 box */
+/* Single-Box Creation Guard */
 page.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary) return;
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
@@ -1053,7 +1057,7 @@ function goToPagePrompt() {
 }
 function switchToMaster() {
   state.isMaster = !state.isMaster;
-  document.getElementById('btnMaster').classList.toggle('active', state.isMaster);
+  syncMasterButtons();
   renderPage();
 }
 function toggleAutoflow() {
@@ -1070,7 +1074,7 @@ function renderPageTabs() {
     b.textContent = formatPageNumber(i + 1);
     b.onclick = () => {
       state.isMaster = false;
-      document.getElementById('btnMaster').classList.remove('active');
+      syncMasterButtons();
       state.currentPage = i;
       renderPage();
     };
@@ -1414,12 +1418,12 @@ function closePublication() {
 }
 
 /* Floating Palettes */
-function togglePalette(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? '' : 'none'; }
+function togglePalette(id) { const el = document.getElementById(id); el.style.display = el.style.display === 'none' ? 'flex' : 'none'; }
 function toggleAllPalettes() {
   allPalettesHidden = !allPalettesHidden;
   const d = allPalettesHidden ? 'none' : '';
   document.getElementById('toolPalette').style.display = d;
-  document.getElementById('controlPalette').style.display = d;
+  document.getElementById('controlPalette').style.display = allPalettesHidden ? 'none' : 'flex';
   if (allPalettesHidden) document.getElementById('floatingDock').style.display = 'none';
 }
 function openFloatingDock(tab) {
@@ -1495,7 +1499,7 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>बॉक्स लॉक केल्यावर जागा/आकार बदलत नाही, पण बोटाने पिंच झूम आणि मजकूर पाहणे मोकळे राहते.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>खालचा Control Palette आणि L | R बार नेहमी स्क्रीनवर राहतो. लॉक केलेल्या बॉक्सवर झूम मोकळे राहते.</p></div>`;
   } else {
     body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
