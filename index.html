@@ -322,24 +322,26 @@
             <option value="Georgia, serif">Georgia</option>
             <option value="'Courier New', monospace">Courier New</option>
           </select>
-          <button onclick="toggleProp('bold')"><b>B</b></button>
-          <button onclick="toggleProp('italic')"><i>I</i></button>
-          <button onclick="toggleProp('underline')"><u>U</u></button>
-          <button onclick="toggleProp('reverse')">R</button>
+          <button onmousedown="event.preventDefault()" onclick="toggleProp('bold')"><b>B</b></button>
+          <button onmousedown="event.preventDefault()" onclick="toggleProp('italic')"><i>I</i></button>
+          <button onmousedown="event.preventDefault()" onclick="toggleProp('underline')"><u>U</u></button>
+          <button onmousedown="event.preventDefault()" onclick="toggleProp('reverse')">R</button>
         </div>
         <div class="cp-row">
           <label>Size:<input type="number" id="fontSize" value="12" min="6" max="140" onchange="applyFormat()" /></label>
           <div class="quick-size-strip">
-            <button type="button" onclick="setQuickFontSize(8)">8</button>
-            <button type="button" onclick="setQuickFontSize(10)">10</button>
-            <button type="button" onclick="setQuickFontSize(11)">11</button>
-            <button type="button" onclick="setQuickFontSize(12)">12</button>
-            <button type="button" onclick="setQuickFontSize(14)">14</button>
-            <button type="button" onclick="setQuickFontSize(16)">16</button>
-            <button type="button" onclick="setQuickFontSize(18)">18</button>
-            <button type="button" onclick="setQuickFontSize(24)">24</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(8)">8</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(10)">10</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(11)">11</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(12)">12</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(14)">14</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(16)">16</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(18)">18</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(24)">24</button>
           </div>
-          <label>Lead:<input type="number" id="lineLeading" value="14.4" step="0.5" onchange="applyFormat()" /></label>
+          <label title="सिलेक्ट केलेल्या ओळींमधील उभे अंतर">Lead:<input type="number" id="lineLeading" value="14.4" step="0.5" min="4" max="200" oninput="applySelectionSpacing('lead', this.value)" onchange="applySelectionSpacing('lead', this.value)" /></label>
+          <label title="सिलेक्ट केलेल्या ओळीतील शब्दांमधील सारखे अंतर (px)">Word:<input type="number" id="wordSpacingInput" value="0" step="0.5" min="-20" max="150" oninput="applySelectionSpacing('word', this.value)" onchange="applySelectionSpacing('word', this.value)" /></label>
+          <label title="सिलेक्ट केलेल्या शब्द/ओळीतील अक्षरांमधील अंतर (px)">Char:<input type="number" id="charSpacingInput" value="0" step="0.1" min="-10" max="80" oninput="applySelectionSpacing('char', this.value)" onchange="applySelectionSpacing('char', this.value)" /></label>
           <label>Track:<select id="trackPreset" onchange="applyTracking()">
             <option value="0">Normal</option>
             <option value="-1">Tight</option>
