@@ -355,13 +355,21 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .quick-size-strip { display: inline-flex; gap: 2px; }
 .quick-size-strip button { padding: 1px 4px; font-size: 10px; font-weight: bold; }
 
-/* Always-Visible Page Bar with L | R Master Pair & Side-by-Side Folders */
+/* Always-Visible Page Bar with L | R Master Pair, L: ON/OFF, R: ON/OFF & Side-by-Side Folders */
 .page-bar {
   background: #ece9d8; border-top: 1px solid #808080;
   padding: 2px 6px; display: flex; align-items: center; gap: 4px;
   height: 30px; overflow-x: auto; flex-shrink: 0; z-index: 25;
 }
-.master-pair { display: flex; gap: 2px; margin-right: 4px; flex-shrink: 0; }
+.master-pair { display: flex; gap: 3px; margin-right: 4px; flex-shrink: 0; align-items: center; }
+.master-toggle-btn {
+  height: 22px; padding: 0 6px; font-size: 10px; font-weight: bold;
+  background: #e5e7eb; color: #374151; border: 1px solid #6b7280;
+  border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.master-toggle-btn.on {
+  background: #15803d; color: #fff; border-color: #14532d;
+}
 .page-tabs-scroll { display: flex; gap: 3px; align-items: center; }
 .pm-page-icon {
   position: relative; min-width: 24px; height: 22px; padding: 0 5px;
