@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'pm7_autosave_v1';
+const REMOTE_CHANGES_ALL_URL = 'changes/changes.all';
 
 const state = {
   width: 595,
@@ -23,6 +24,8 @@ const state = {
   isMaster: false,
   currentPage: 0,
   pages: [[]],
+  savedChangePages: [], // changes.all मधील बदललेली व जतन केलेली पेजेस
+  activeSavedChangeIndex: -1,
   masterItems: [],
   layers: [{ name: 'Default', visible: true, locked: false }],
   activeLayer: 'Default',
@@ -50,6 +53,12 @@ try {
   if (cached) Object.assign(state, JSON.parse(cached));
 } catch {}
 
+// वेबसाइट उघडताच मुख्य पान नेहमी कोरे पांढरे राहील आणि changes.all मधील बदल खाली पट्टीमध्ये दिसतील
+state.pages = [[]];
+state.currentPage = 0;
+state.isMaster = false;
+state.activeSavedChangeIndex = -1;
+
 let undoStack = [];
 let redoStack = [];
 let savedSnapshot = JSON.stringify(state);
@@ -66,6 +75,232 @@ const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
+
+/* =========================================================
+   changes/changes.all लोड करणे, Export करणे व Clear Cache
+   ========================================================= */
+async function loadRemoteChangesAll() {
+  try {
+    const res = await fetch(`${REMOTE_CHANGES_ALL_URL}?v=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const text = await res.text();
+    const data = JSON.parse(text || '{}');
+    if (Array.isArray(data.savedChangePages)) {
+      state.savedChangePages = data.savedChangePages;
+      state.pages = [[]];
+      state.currentPage = 0;
+      state.activeSavedChangeIndex = -1;
+      persistLocal();
+      renderPage();
+    }
+  } catch {}
+}
+
+function collectAllChangedPagesForExport() {
+  const list = Array.isArray(state.savedChangePages) ? JSON.parse(JSON.stringify(state.savedChangePages)) : [];
+  state.pages.forEach((pgItems, idx) => {
+    if (!Array.isArray(pgItems) || pgItems.length === 0) return;
+    const snap = JSON.parse(JSON.stringify(pgItems));
+    if (state.activeSavedChangeIndex >= 0 && idx === state.currentPage && list[state.activeSavedChangeIndex]) {
+      list[state.activeSavedChangeIndex] = {
+        id: list[state.activeSavedChangeIndex].id || ('chg_' + Date.now() + '_' + idx),
+        title: list[state.activeSavedChangeIndex].title || (`C-${state.activeSavedChangeIndex + 1}`),
+        updatedAt: Date.now(),
+        items: snap
+      };
+    } else {
+      list.push({
+        id: 'chg_' + Date.now() + '_' + idx,
+        title: `C-${list.length + 1}`,
+        updatedAt: Date.now(),
+        items: snap
+      });
+    }
+  });
+  return list;
+}
+
+function exportChangesAll() {
+  const updatedList = collectAllChangedPagesForExport();
+  state.savedChangePages = updatedList;
+  const payload = {
+    version: 1,
+    fileName: 'changes.all',
+    updatedAt: Date.now(),
+    savedChangePages: updatedList
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'changes.all';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+  persistLocal();
+  renderPage();
+}
+
+function loadChangesAllFromFile(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result || '{}');
+      if (Array.isArray(data.savedChangePages)) {
+        state.savedChangePages = data.savedChangePages;
+        state.pages = [[]];
+        state.currentPage = 0;
+        state.activeSavedChangeIndex = -1;
+        persistLocal();
+        renderPage();
+      } else {
+        alert('या changes.all फाईलमध्ये वैध पेजेस नाहीत.');
+      }
+    } catch {
+      alert('changes.all फाईल वाचताना त्रुटी आली.');
+    }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+}
+
+function openSavedChangePage(idx) {
+  const entry = state.savedChangePages[idx];
+  if (!entry || !Array.isArray(entry.items)) return;
+  pushUndo();
+  state.isMaster = false;
+  state.activeSavedChangeIndex = idx;
+  state.pages[state.currentPage] = JSON.parse(JSON.stringify(entry.items));
+  selectedIds = [];
+  selectedEl = null;
+  renderPage();
+}
+
+function clearSavedCache() {
+  if (!confirm('जुना Saved Cache साफ करायचा का?')) return;
+  try { localStorage.removeItem(STORAGE_KEY); } catch {}
+  state.pages = [[]];
+  state.masterItems = [];
+  state.savedChangePages = [];
+  state.currentPage = 0;
+  state.activeSavedChangeIndex = -1;
+  state.isMaster = false;
+  selectedIds = [];
+  selectedEl = null;
+  renderPage();
+}
+
+/* =========================================================
+   मराठी फॉन्ट व झटपट साईज, Duplicate, PixelLab Position & 0.1/0.10 Nudge
+   ========================================================= */
+function setQuickFontSize(sz) {
+  const inp = document.getElementById('fontSize');
+  if (inp) inp.value = sz;
+  applyFormat();
+}
+
+function duplicateSelected() {
+  if (!selectedIds.length) return alert('Duplicate करण्यासाठी आधी ऑब्जेक्ट निवडा.');
+  pushUndo();
+  const arr = getActiveItems();
+  const nextSel = [];
+  arr.forEach(it => {
+    if (!selectedIds.includes(it.id)) return;
+    const copy = JSON.parse(JSON.stringify(it));
+    copy.id = Date.now() + Math.random();
+    copy.x = Math.round(((copy.x || 0) + 18) * 100) / 100;
+    copy.y = Math.round(((copy.y || 0) + 18) * 100) / 100;
+    copy.locked = false;
+    copy.z = arr.length + nextSel.length + 3;
+    arr.push(copy);
+    nextSel.push(copy.id);
+  });
+  selectedIds = nextSel;
+  renderPage();
+}
+
+function togglePositionDrawer() {
+  const drawer = document.getElementById('positionDrawer');
+  const btn = document.getElementById('btnPositionBar');
+  const show = drawer.style.display === 'none';
+  drawer.style.display = show ? 'flex' : 'none';
+  if (btn) btn.classList.toggle('active-mode', show);
+  updatePosReadout();
+}
+
+function updatePosReadout() {
+  const el = document.getElementById('posReadout');
+  if (!el) return;
+  if (selectedEl && selectedEl.item) {
+    el.textContent = `X: ${Number(selectedEl.item.x || 0).toFixed(2)} | Y: ${Number(selectedEl.item.y || 0).toFixed(2)}`;
+  } else {
+    el.textContent = 'X: 0.00 | Y: 0.00';
+  }
+}
+
+function getItemDimensions(it, dom) {
+  const w = it.w || (dom ? dom.offsetWidth : 100);
+  const h = it.h || (dom ? dom.offsetHeight : 30);
+  return { w, h };
+}
+
+function centerSelectedOnPage() {
+  if (!selectedIds.length) return alert('आधी पानावरील घटक निवडा.');
+  pushUndo();
+  const pW = state.orientation === 'Tall' ? state.width : state.height;
+  const pH = state.orientation === 'Tall' ? state.height : state.width;
+  getActiveItems().forEach(it => {
+    if (!selectedIds.includes(it.id) || it.locked) return;
+    const dom = page.querySelector(`.item[data-id="${it.id}"]`);
+    const { w, h } = getItemDimensions(it, dom);
+    it.x = Math.round(((pW - w) / 2) * 100) / 100;
+    it.y = Math.round(((pH - h) / 2) * 100) / 100;
+  });
+  renderPage();
+}
+
+function alignSelectedTo9Point(posKey) {
+  if (!selectedIds.length) return alert('आधी पानावरील घटक निवडा.');
+  pushUndo();
+  const pW = state.orientation === 'Tall' ? state.width : state.height;
+  const pH = state.orientation === 'Tall' ? state.height : state.width;
+  const leftEdge = state.marginInside;
+  const rightEdge = pW - state.marginOutside;
+  const topEdge = state.marginTop;
+  const botEdge = pH - state.marginBottom;
+
+  getActiveItems().forEach(it => {
+    if (!selectedIds.includes(it.id) || it.locked) return;
+    const dom = page.querySelector(`.item[data-id="${it.id}"]`);
+    const { w, h } = getItemDimensions(it, dom);
+
+    if (posKey.endsWith('left')) it.x = leftEdge;
+    else if (posKey.endsWith('right')) it.x = Math.max(leftEdge, rightEdge - w);
+    else it.x = Math.round(((pW - w) / 2) * 100) / 100;
+
+    if (posKey.startsWith('top')) it.y = topEdge;
+    else if (posKey.startsWith('bot')) it.y = Math.max(topEdge, botEdge - h);
+    else it.y = Math.round(((pH - h) / 2) * 100) / 100;
+
+    it.x = Math.round(it.x * 100) / 100;
+    it.y = Math.round(it.y * 100) / 100;
+  });
+  renderPage();
+}
+
+function nudgeSelectedFine(dxSign, dySign) {
+  if (!selectedIds.length) return alert('आधी पानावरील घटक निवडा.');
+  const step = parseFloat(document.getElementById('nudgeStepSelect').value) || 0.1;
+  pushUndo();
+  getActiveItems().forEach(it => {
+    if (!selectedIds.includes(it.id) || it.locked) return;
+    it.x = Math.round(((it.x || 0) + dxSign * step) * 100) / 100;
+    it.y = Math.round(((it.y || 0) + dySign * step) * 100) / 100;
+  });
+  renderPage();
+}
 
 /* =========================================================
    A-TO-Z SHAPES LIBRARY (PageMaker 7.0 + MS Word + Symbols)
@@ -800,6 +1035,7 @@ function renderPage() {
     document.getElementById('objW').value = selectedEl.item.w || selectedEl.el.offsetWidth;
     document.getElementById('objH').value = selectedEl.item.h || selectedEl.el.offsetHeight;
   }
+  updatePosReadout();
 
   syncMasterButtons();
   updateSelectionVisuals();
@@ -993,6 +1229,7 @@ function attach8HandleResize(handle, el, item) {
       document.getElementById('objY').value = item.y;
       document.getElementById('objW').value = item.w;
       document.getElementById('objH').value = item.h;
+      updatePosReadout();
     }
     function onUp() {
       window.removeEventListener('pointermove', onMove);
@@ -1047,7 +1284,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     `;
     const inner = el.querySelector('.shape-inner-text');
     inner.style.color = strokeCol;
-    inner.style.fontFamily = item.font || "'Times New Roman', serif";
+    inner.style.fontFamily = item.font || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
@@ -1144,7 +1381,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     el.textContent = displayTxt;
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
-    el.style.fontFamily = item.font || "'Times New Roman', serif";
+    el.style.fontFamily = item.font || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
     el.style.fontSize = (item.size || 12) + 'px';
     el.style.lineHeight = (item.leading || 14.4) + 'px';
     el.style.letterSpacing = (item.tracking || 0) + 'px';
@@ -1213,6 +1450,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
       selectedEl = { el, item };
       updateSelectionVisuals();
+      updatePosReadout();
       document.getElementById('objX').value = item.x;
       document.getElementById('objY').value = item.y;
       document.getElementById('objW').value = item.w || el.offsetWidth;
@@ -1262,6 +1500,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
           });
           document.getElementById('objX').value = item.x;
           document.getElementById('objY').value = item.y;
+          updatePosReadout();
         }
       }
       function onUp() {
@@ -1291,7 +1530,7 @@ page.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary) return;
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
   if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop' || currentTool === 'shapesGallery' || currentTool === 'familyTree') {
-    selectedIds = []; selectedEl = null; updateSelectionVisuals();
+    selectedIds = []; selectedEl = null; updateSelectionVisuals(); updatePosReadout();
     return;
   }
   if (currentTool === 'zoom') { zoomStep(0.25); return; }
@@ -1380,8 +1619,8 @@ function applyTracking() {
 function applyPos() {
   if (!selectedEl || selectedEl.item.locked) return;
   pushUndo();
-  selectedEl.item.x = parseInt(document.getElementById('objX').value, 10) || 0;
-  selectedEl.item.y = parseInt(document.getElementById('objY').value, 10) || 0;
+  selectedEl.item.x = parseFloat(document.getElementById('objX').value) || 0;
+  selectedEl.item.y = parseFloat(document.getElementById('objY').value) || 0;
   renderPage();
 }
 
@@ -1518,22 +1757,22 @@ function toggleSnap() { state.snapToGuides = !state.snapToGuides; document.getEl
 
 function newPublication() {
   if (confirm('नवीन Publication तयार करायचे का?')) {
-    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; selectedIds = [];
+    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; state.activeSavedChangeIndex = -1; selectedIds = [];
     openDocSetup();
   }
 }
-function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; renderPage(); }
+function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; state.activeSavedChangeIndex = -1; renderPage(); }
 function removeCurrentPage() {
   if (state.isMaster || state.pages.length <= 1) return;
   state.pages.splice(state.currentPage, 1);
   state.currentPage = Math.max(0, state.currentPage - 1);
   renderPage();
 }
-function prevPage() { if (state.currentPage > 0) { state.currentPage--; renderPage(); } }
-function nextPage() { if (state.currentPage < state.pages.length - 1) { state.currentPage++; renderPage(); } }
+function prevPage() { if (state.currentPage > 0) { state.currentPage--; state.activeSavedChangeIndex = -1; renderPage(); } }
+function nextPage() { if (state.currentPage < state.pages.length - 1) { state.currentPage++; state.activeSavedChangeIndex = -1; renderPage(); } }
 function goToPagePrompt() {
   const p = +prompt(`Go to Page (1 to ${state.pages.length}):`, state.currentPage + 1);
-  if (p >= 1 && p <= state.pages.length) { state.isMaster = false; state.currentPage = p - 1; renderPage(); }
+  if (p >= 1 && p <= state.pages.length) { state.isMaster = false; state.currentPage = p - 1; state.activeSavedChangeIndex = -1; renderPage(); }
 }
 function switchToMaster() {
   state.isMaster = !state.isMaster;
@@ -1550,15 +1789,29 @@ function renderPageTabs() {
   wrap.innerHTML = '';
   state.pages.forEach((_, i) => {
     const b = document.createElement('button');
-    b.className = 'pm-page-icon' + (!state.isMaster && state.currentPage === i ? ' active' : '');
+    b.className = 'pm-page-icon' + (!state.isMaster && state.activeSavedChangeIndex === -1 && state.currentPage === i ? ' active' : '');
     b.textContent = formatPageNumber(i + 1);
     b.onclick = () => {
       state.isMaster = false;
+      state.activeSavedChangeIndex = -1;
       syncMasterButtons();
       state.currentPage = i;
       renderPage();
     };
     wrap.appendChild(b);
+  });
+
+  // खालच्या पट्टीमध्ये changes.all मधील बदललेली पेजेस दाखवणे
+  const savedWrap = document.getElementById('changedPagesTabs');
+  if (!savedWrap) return;
+  savedWrap.innerHTML = '';
+  (state.savedChangePages || []).forEach((pg, idx) => {
+    const sb = document.createElement('button');
+    sb.className = 'pm-page-icon saved-change-icon' + (state.activeSavedChangeIndex === idx ? ' active' : '');
+    sb.textContent = pg.title || `C-${idx + 1}`;
+    sb.title = `बदललेले पान ${idx + 1} उघडा`;
+    sb.onclick = () => openSavedChangePage(idx);
+    savedWrap.appendChild(sb);
   });
 }
 
@@ -1845,7 +2098,7 @@ function openRemovePagesModal() {
   showModal(`<h3>Remove Pages</h3><div class="modal-row"><span>From:</span><input id="rmF" type="number" value="1" style="width:55px"><span>Through:</span><input id="rmT" type="number" value="1" style="width:55px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const f=Math.max(1,+document.getElementById('rmF').value),t=Math.min(state.pages.length,+document.getElementById('rmT').value);if(state.pages.length-(t-f+1)>=1){state.pages.splice(f-1,t-f+1);state.currentPage=0;}closeModal();renderPage();">OK</button></div>`);
 }
 function openAlignObjectsModal() {
-  showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.x=state.marginInside;});closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.y=state.marginTop;});closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
+  showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.x=state.marginInside;});closeModal();renderPage();">Align Left</button><button onclick="centerSelectedOnPage();closeModal();">Center on Page</button><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.y=state.marginTop;});closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
 }
 function openPreferences() { showModal(`<h3>Preferences</h3><p>1/16" Rulers | Snap: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
@@ -1918,7 +2171,7 @@ function loadJSON(e) {
 }
 function revertPublication() { Object.assign(state, JSON.parse(savedSnapshot)); renderPage(); }
 function closePublication() {
-  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) { state.pages = [[]]; state.masterItems = []; state.currentPage = 0; selectedIds = []; renderPage(); }
+  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) { state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.activeSavedChangeIndex = -1; selectedIds = []; renderPage(); }
 }
 
 /* Floating Palettes */
@@ -2006,13 +2259,13 @@ document.addEventListener('keydown', (e) => {
 
   if (['arrowup','arrowdown','arrowleft','arrowright'].includes(k) && selectedIds.length) {
     e.preventDefault();
-    const step = e.shiftKey ? 10 : 1;
+    const step = e.shiftKey ? 10 : (parseFloat(document.getElementById('nudgeStepSelect')?.value) || 1);
     getActiveItems().forEach(it => {
       if (!selectedIds.includes(it.id) || it.locked) return;
-      if (k === 'arrowup') it.y -= step;
-      if (k === 'arrowdown') it.y += step;
-      if (k === 'arrowleft') it.x -= step;
-      if (k === 'arrowright') it.x += step;
+      if (k === 'arrowup') it.y = Math.round(((it.y || 0) - step) * 100) / 100;
+      if (k === 'arrowdown') it.y = Math.round(((it.y || 0) + step) * 100) / 100;
+      if (k === 'arrowleft') it.x = Math.round(((it.x || 0) - step) * 100) / 100;
+      if (k === 'arrowright') it.x = Math.round(((it.x || 0) + step) * 100) / 100;
     });
     renderPage();
     return;
@@ -2023,7 +2276,7 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && e.shiftKey && k === 'p') { e.preventDefault(); openDocSetup(); }
   else if (ctrl && !e.shiftKey && k === 's') { e.preventDefault(); saveJSON(); }
   else if (ctrl && e.shiftKey && k === 's') { e.preventDefault(); saveAsJSON(); }
-  else if (ctrl && !e.shiftKey && k === 'd') { e.preventDefault(); document.getElementById('placeFileInput').click(); }
+  else if (ctrl && !e.shiftKey && k === 'd') { e.preventDefault(); duplicateSelected(); }
   else if (ctrl && !e.shiftKey && k === 'p') { e.preventDefault(); openPrintModal(); }
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
   else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
@@ -2051,3 +2304,4 @@ document.addEventListener('keydown', (e) => {
 });
 
 renderPage();
+loadRemoteChangesAll();
