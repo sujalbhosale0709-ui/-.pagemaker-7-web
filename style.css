@@ -22,19 +22,19 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 .menu-group:hover .menu-title, .menu-group.open .menu-title { background: #316ac5; color: #fff; }
 .dropdown {
-  display: none; position: absolute; left: 0; top: 100%; min-width: 240px;
+  display: none; position: absolute; left: 0; top: 100%; min-width: 245px;
   background: #ece9d8; border: 1px solid #808080; box-shadow: 2px 2px 5px rgba(0,0,0,0.35);
   z-index: 80; flex-direction: column; padding: 2px 0; max-height: 75vh; overflow-y: auto;
 }
 .menu-group:hover .dropdown, .menu-group.open .dropdown { display: flex; }
-.dropdown button, .context-menu button {
+.dropdown button {
   background: none; border: none; text-align: left; padding: 6px 10px;
   font-size: 12px; cursor: pointer; width: 100%; display: flex; justify-content: space-between;
 }
-.dropdown button span, .context-menu button span { color: #555; font-size: 10px; margin-left: 12px; }
-.dropdown button:hover, .context-menu button:hover { background: #316ac5; color: #fff; }
-.dropdown button:hover span, .context-menu button:hover span { color: #fff; }
-.sep { height: 1px; background: #b5b2a4; margin: 2px 4px; }
+.dropdown button span { color: #555; font-size: 10px; margin-left: 12px; }
+.dropdown button:hover { background: #316ac5; color: #fff; }
+.dropdown button:hover span { color: #fff; }
+.sep { height: 1px; background: #b5b2a4; margin: 3px 4px; }
 
 /* Touch Quick Action Bar */
 .touch-strip {
@@ -47,10 +47,49 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 .touch-strip button.active-mode { background: #0a246a; color: #fff; }
 
+/* Floating Long-Press Toolbar */
 .context-menu {
-  position: fixed; min-width: 190px; background: #ece9d8;
-  border: 1px solid #404040; box-shadow: 2px 2px 6px rgba(0,0,0,0.45);
-  z-index: 150; flex-direction: column; padding: 2px 0;
+  position: fixed; width: 235px; background: #ece9d8;
+  border: 2px solid #fff; outline: 1px solid #404040;
+  box-shadow: 3px 3px 8px rgba(0,0,0,0.5);
+  z-index: 160; flex-direction: column; padding: 3px;
+}
+.cm-header {
+  background: #0a246a; color: #fff; font-size: 11px; font-weight: bold;
+  padding: 2px 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+}
+.cm-close {
+  background: #ece9d8; color: #000; border: 1px solid #000; font-size: 10px; padding: 0 4px; cursor: pointer;
+}
+.cm-dim-box {
+  background: #fff; border: 1px solid #808080; padding: 5px; margin-bottom: 4px;
+}
+.cm-dim-row {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 11.5px; font-weight: bold;
+}
+.cm-dim-row:last-child { margin-bottom: 0; }
+.stepper { display: flex; align-items: center; gap: 2px; }
+.stepper button {
+  width: 26px; height: 24px; background: #ece9d8; border: 1px solid #404040;
+  font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.stepper button:active { background: #316ac5; color: #fff; }
+.stepper input {
+  width: 56px; height: 24px; text-align: center; font-size: 12px; font-weight: bold;
+  border: 1px solid #404040; user-select: text;
+}
+.context-menu > button {
+  background: none; border: none; text-align: left; padding: 6px 8px;
+  font-size: 12px; cursor: pointer; width: 100%; display: flex; justify-content: space-between;
+}
+.context-menu > button:hover { background: #316ac5; color: #fff; }
+.cm-highlight {
+  background: #fdf2f8 !important; border: 1px solid #e879f9 !important;
+  font-weight: bold; color: #86198f; margin-bottom: 3px;
+}
+.cm-highlight-col {
+  background: #f0f9ff !important; border: 1px solid #38bdf8 !important;
+  font-weight: bold; color: #0369a1;
 }
 
 .main-desk {
@@ -108,8 +147,8 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   border: 1px solid #000; box-shadow: 3px 3px 0 #404040; overflow: hidden;
 }
 .facing-left { background: #f8fafc; border-right: 2px solid #334155; }
-.margin-box { position: absolute; border: 1px solid #e879f9; pointer-events: none; z-index: 1; }
-.column-guide { position: absolute; top: 0; bottom: 0; border-right: 1px solid #38bdf8; pointer-events: none; z-index: 1; }
+.margin-box { position: absolute; border: 1.5px solid #e879f9; pointer-events: none; z-index: 1; }
+.column-guide { position: absolute; top: 0; bottom: 0; border-right: 1.5px solid #38bdf8; pointer-events: none; z-index: 1; }
 .ruler-guide-h { position: absolute; left: 0; right: 0; border-top: 1px solid #06b6d4; pointer-events: none; z-index: 2; }
 .ruler-guide-v { position: absolute; top: 0; bottom: 0; border-left: 1px solid #06b6d4; pointer-events: none; z-index: 2; }
 .page-num-badge { position: absolute; bottom: 10px; right: 14px; font-size: 11px; color: #555; pointer-events: none; z-index: 2; }
@@ -122,7 +161,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .item.text-wrap { box-shadow: 0 0 0 5px rgba(59,130,246,0.28); }
 .item.masked { overflow: hidden; border: 1.5px dashed #16a34a !important; }
 
-.text-item { min-width: 110px; min-height: 28px; padding: 4px; white-space: pre-wrap; user-select: none; overflow: hidden; }
+.text-item { min-width: 60px; min-height: 24px; padding: 4px; white-space: pre-wrap; user-select: none; overflow: hidden; }
 .text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; user-select: text; touch-action: auto; }
 .rect-item { width: 150px; height: 95px; }
 .ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
