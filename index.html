@@ -24,6 +24,7 @@
         <button onclick="openRecentModal()">Recent Publications</button>
         <button onclick="closePublication()">Close <span>Ctrl+W</span></button>
         <div class="sep"></div>
+        <button onclick="saveBundleToFolders()">Save Current Pages as Folder</button>
         <button onclick="exportChangesAll()">Export changes.all (1-Click)</button>
         <button onclick="document.getElementById('loadChangesAllInput').click()">Load changes.all File...</button>
         <button onclick="clearSavedCache()">Clear Saved Cache</button>
@@ -167,6 +168,7 @@
     <button onclick="editSelectedTextNow()">✎ Edit Text</button>
     <button id="btnPositionBar" onclick="togglePositionDrawer()">⌖ Position</button>
     <button onclick="duplicateSelected()">⧉ Duplicate</button>
+    <button onclick="saveBundleToFolders()">📁 + Folder</button>
     <button onclick="openShapesGallery()">❖ Shapes (A-Z)</button>
     <button onclick="openTreeBuilderModal()">🌳 वंशावळ</button>
     <button onclick="openBorderFramesModal()">🖼 Borders</button>
@@ -378,7 +380,7 @@
     </div>
   </div>
 
-  <!-- Bottom Page Bar (Blank Main Page + Saved Changed Pages from changes.all) -->
+  <!-- Bottom Page Bar (Blank Main Page + Side-by-Side Uploaded/Saved File Folders) -->
   <div class="page-bar">
     <div class="master-pair">
       <button class="pm-page-icon master-icon" id="btnMasterL" onclick="switchToMaster()" title="Left Master Page">L</button>
@@ -388,9 +390,7 @@
     <div class="page-tabs-scroll" id="pageTabs"></div>
     <button class="page-nav-btn" onclick="nextPage()">▶</button>
     <button class="page-nav-btn" onclick="addPage()">+ Page</button>
-    <span class="changes-strip-sep">|</span>
-    <span class="changes-strip-lbl" title="changes/changes.all मधील बदललेली पेजेस">Saved Changes:</span>
-    <div class="page-tabs-scroll" id="changedPagesTabs"></div>
+    <div class="page-tabs-scroll" id="changeFoldersBar"></div>
     <select id="zoomSelect" onchange="setZoom(this.value)">
       <option value="0.5">50%</option>
       <option value="0.75">75%</option>
