@@ -24,8 +24,8 @@ const state = {
   isMaster: false,
   currentPage: 0,
   pages: [[]],
-  savedChangePages: [], // changes.all मधील बदललेली व जतन केलेली पेजेस
-  activeSavedChangeIndex: -1,
+  changeFolders: [], // उदा. [{ id, name: 'File 1', pages: [...] }, { id, name: 'File 2', pages: [...] }]
+  activeFolderIndex: -1,
   masterItems: [],
   layers: [{ name: 'Default', visible: true, locked: false }],
   activeLayer: 'Default',
@@ -53,11 +53,11 @@ try {
   if (cached) Object.assign(state, JSON.parse(cached));
 } catch {}
 
-// वेबसाइट उघडताच मुख्य पान नेहमी कोरे पांढरे राहील आणि changes.all मधील बदल खाली पट्टीमध्ये दिसतील
+// वेबसाइट उघडल्यावर नेहमी कोरे पांढरे पान दिसेल; changes.all मधील फोल्डर्स खाली शेजारी येतील
 state.pages = [[]];
 state.currentPage = 0;
 state.isMaster = false;
-state.activeSavedChangeIndex = -1;
+state.activeFolderIndex = -1;
 
 let undoStack = [];
 let redoStack = [];
@@ -77,7 +77,7 @@ const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
 /* =========================================================
-   changes/changes.all लोड करणे, Export करणे व Clear Cache
+   changes/changes.all फोल्डर्स बंडल, Export, Load व Clear Cache
    ========================================================= */
 async function loadRemoteChangesAll() {
   try {
@@ -85,49 +85,48 @@ async function loadRemoteChangesAll() {
     if (!res.ok) return;
     const text = await res.text();
     const data = JSON.parse(text || '{}');
-    if (Array.isArray(data.savedChangePages)) {
-      state.savedChangePages = data.savedChangePages;
+    if (Array.isArray(data.changeFolders)) {
+      state.changeFolders = data.changeFolders;
       state.pages = [[]];
       state.currentPage = 0;
-      state.activeSavedChangeIndex = -1;
+      state.activeFolderIndex = -1;
       persistLocal();
       renderPage();
     }
   } catch {}
 }
 
-function collectAllChangedPagesForExport() {
-  const list = Array.isArray(state.savedChangePages) ? JSON.parse(JSON.stringify(state.savedChangePages)) : [];
-  state.pages.forEach((pgItems, idx) => {
-    if (!Array.isArray(pgItems) || pgItems.length === 0) return;
-    const snap = JSON.parse(JSON.stringify(pgItems));
-    if (state.activeSavedChangeIndex >= 0 && idx === state.currentPage && list[state.activeSavedChangeIndex]) {
-      list[state.activeSavedChangeIndex] = {
-        id: list[state.activeSavedChangeIndex].id || ('chg_' + Date.now() + '_' + idx),
-        title: list[state.activeSavedChangeIndex].title || (`C-${state.activeSavedChangeIndex + 1}`),
-        updatedAt: Date.now(),
-        items: snap
-      };
-    } else {
-      list.push({
-        id: 'chg_' + Date.now() + '_' + idx,
-        title: `C-${list.length + 1}`,
-        updatedAt: Date.now(),
-        items: snap
-      });
-    }
-  });
-  return list;
+function saveBundleToFolders() {
+  const nonEmptyPages = state.pages.filter(p => Array.isArray(p) && p.length > 0);
+  const pagesToStore = nonEmptyPages.length ? nonEmptyPages : [[]];
+  const nextIdx = state.changeFolders.length + 1;
+  const folderObj = {
+    id: 'folder_' + Date.now() + '_' + nextIdx,
+    name: `File ${nextIdx}`,
+    pageCount: pagesToStore.length,
+    updatedAt: Date.now(),
+    pages: JSON.parse(JSON.stringify(pagesToStore))
+  };
+  state.changeFolders.push(folderObj);
+  state.pages = [[]];
+  state.currentPage = 0;
+  state.activeFolderIndex = -1;
+  selectedIds = [];
+  selectedEl = null;
+  persistLocal();
+  renderPage();
 }
 
 function exportChangesAll() {
-  const updatedList = collectAllChangedPagesForExport();
-  state.savedChangePages = updatedList;
+  const hasWorkOnCurrent = state.pages.some(p => Array.isArray(p) && p.length > 0);
+  if (hasWorkOnCurrent) {
+    saveBundleToFolders();
+  }
   const payload = {
-    version: 1,
+    version: 2,
     fileName: 'changes.all',
     updatedAt: Date.now(),
-    savedChangePages: updatedList
+    changeFolders: state.changeFolders
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
@@ -148,15 +147,15 @@ function loadChangesAllFromFile(e) {
   r.onload = () => {
     try {
       const data = JSON.parse(r.result || '{}');
-      if (Array.isArray(data.savedChangePages)) {
-        state.savedChangePages = data.savedChangePages;
+      if (Array.isArray(data.changeFolders)) {
+        state.changeFolders = data.changeFolders;
         state.pages = [[]];
         state.currentPage = 0;
-        state.activeSavedChangeIndex = -1;
+        state.activeFolderIndex = -1;
         persistLocal();
         renderPage();
       } else {
-        alert('या changes.all फाईलमध्ये वैध पेजेस नाहीत.');
+        alert('या changes.all फाईलमध्ये वैध फोल्डर्स नाहीत.');
       }
     } catch {
       alert('changes.all फाईल वाचताना त्रुटी आली.');
@@ -166,13 +165,14 @@ function loadChangesAllFromFile(e) {
   e.target.value = '';
 }
 
-function openSavedChangePage(idx) {
-  const entry = state.savedChangePages[idx];
-  if (!entry || !Array.isArray(entry.items)) return;
+function openChangeFolder(folderIdx) {
+  const folder = state.changeFolders[folderIdx];
+  if (!folder || !Array.isArray(folder.pages) || !folder.pages.length) return;
   pushUndo();
   state.isMaster = false;
-  state.activeSavedChangeIndex = idx;
-  state.pages[state.currentPage] = JSON.parse(JSON.stringify(entry.items));
+  state.activeFolderIndex = folderIdx;
+  state.pages = JSON.parse(JSON.stringify(folder.pages));
+  state.currentPage = 0;
   selectedIds = [];
   selectedEl = null;
   renderPage();
@@ -183,9 +183,9 @@ function clearSavedCache() {
   try { localStorage.removeItem(STORAGE_KEY); } catch {}
   state.pages = [[]];
   state.masterItems = [];
-  state.savedChangePages = [];
+  state.changeFolders = [];
   state.currentPage = 0;
-  state.activeSavedChangeIndex = -1;
+  state.activeFolderIndex = -1;
   state.isMaster = false;
   selectedIds = [];
   selectedEl = null;
@@ -1757,22 +1757,22 @@ function toggleSnap() { state.snapToGuides = !state.snapToGuides; document.getEl
 
 function newPublication() {
   if (confirm('नवीन Publication तयार करायचे का?')) {
-    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; state.activeSavedChangeIndex = -1; selectedIds = [];
+    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; state.activeFolderIndex = -1; selectedIds = [];
     openDocSetup();
   }
 }
-function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; state.activeSavedChangeIndex = -1; renderPage(); }
+function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; renderPage(); }
 function removeCurrentPage() {
   if (state.isMaster || state.pages.length <= 1) return;
   state.pages.splice(state.currentPage, 1);
   state.currentPage = Math.max(0, state.currentPage - 1);
   renderPage();
 }
-function prevPage() { if (state.currentPage > 0) { state.currentPage--; state.activeSavedChangeIndex = -1; renderPage(); } }
-function nextPage() { if (state.currentPage < state.pages.length - 1) { state.currentPage++; state.activeSavedChangeIndex = -1; renderPage(); } }
+function prevPage() { if (state.currentPage > 0) { state.currentPage--; renderPage(); } }
+function nextPage() { if (state.currentPage < state.pages.length - 1) { state.currentPage++; renderPage(); } }
 function goToPagePrompt() {
   const p = +prompt(`Go to Page (1 to ${state.pages.length}):`, state.currentPage + 1);
-  if (p >= 1 && p <= state.pages.length) { state.isMaster = false; state.currentPage = p - 1; state.activeSavedChangeIndex = -1; renderPage(); }
+  if (p >= 1 && p <= state.pages.length) { state.isMaster = false; state.currentPage = p - 1; renderPage(); }
 }
 function switchToMaster() {
   state.isMaster = !state.isMaster;
@@ -1789,11 +1789,10 @@ function renderPageTabs() {
   wrap.innerHTML = '';
   state.pages.forEach((_, i) => {
     const b = document.createElement('button');
-    b.className = 'pm-page-icon' + (!state.isMaster && state.activeSavedChangeIndex === -1 && state.currentPage === i ? ' active' : '');
+    b.className = 'pm-page-icon' + (!state.isMaster && state.currentPage === i ? ' active' : '');
     b.textContent = formatPageNumber(i + 1);
     b.onclick = () => {
       state.isMaster = false;
-      state.activeSavedChangeIndex = -1;
       syncMasterButtons();
       state.currentPage = i;
       renderPage();
@@ -1801,17 +1800,18 @@ function renderPageTabs() {
     wrap.appendChild(b);
   });
 
-  // खालच्या पट्टीमध्ये changes.all मधील बदललेली पेजेस दाखवणे
-  const savedWrap = document.getElementById('changedPagesTabs');
-  if (!savedWrap) return;
-  savedWrap.innerHTML = '';
-  (state.savedChangePages || []).forEach((pg, idx) => {
-    const sb = document.createElement('button');
-    sb.className = 'pm-page-icon saved-change-icon' + (state.activeSavedChangeIndex === idx ? ' active' : '');
-    sb.textContent = pg.title || `C-${idx + 1}`;
-    sb.title = `बदललेले पान ${idx + 1} उघडा`;
-    sb.onclick = () => openSavedChangePage(idx);
-    savedWrap.appendChild(sb);
+  // खालच्या पट्टीमध्ये पेजेसच्या शेजारी प्रत्येक अपलोड/जतन केलेल्या फाइलचे फोल्डर
+  const folderBar = document.getElementById('changeFoldersBar');
+  if (!folderBar) return;
+  folderBar.innerHTML = '';
+  (state.changeFolders || []).forEach((fld, idx) => {
+    const pCount = Array.isArray(fld.pages) ? fld.pages.length : (fld.pageCount || 1);
+    const fBtn = document.createElement('button');
+    fBtn.className = 'pm-folder-tab' + (state.activeFolderIndex === idx ? ' active' : '');
+    fBtn.textContent = `📁 ${fld.name || ('File ' + (idx + 1))} (${pCount}p)`;
+    fBtn.title = `${fld.name || ('File ' + (idx + 1))} — ${pCount} पेजेस उघडण्यासाठी टच करा`;
+    fBtn.onclick = () => openChangeFolder(idx);
+    folderBar.appendChild(fBtn);
   });
 }
 
@@ -2171,7 +2171,7 @@ function loadJSON(e) {
 }
 function revertPublication() { Object.assign(state, JSON.parse(savedSnapshot)); renderPage(); }
 function closePublication() {
-  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) { state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.activeSavedChangeIndex = -1; selectedIds = []; renderPage(); }
+  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) { state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.activeFolderIndex = -1; selectedIds = []; renderPage(); }
 }
 
 /* Floating Palettes */
@@ -2281,8 +2281,8 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
   else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
   else if (ctrl && !e.shiftKey && k === 'x') { e.preventDefault(); cutItem(); }
-  else if (ctrl && !e.shiftKey && k === 'c') { copyItem(); }
-  else if (ctrl && !e.shiftKey && k === 'v') { pasteItem(); }
+  else if (ctrl && !e.shiftKey && k === 'c') { e.preventDefault(); copyItem(); }
+  else if (ctrl && !e.shiftKey && k === 'v') { e.preventDefault(); pasteItem(); }
   else if (ctrl && !e.shiftKey && k === 'a') { e.preventDefault(); selectAllItems(); }
   else if (ctrl && e.shiftKey && k === 'a') { e.preventDefault(); deselectAllItems(); }
   else if (ctrl && !e.shiftKey && k === 'e') { e.preventDefault(); toggleStoryView(); }
