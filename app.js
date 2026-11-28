@@ -25,7 +25,7 @@ const state = {
   activeMasterSide: 'L', // 'L' किंवा 'R'
   currentPage: 0,
   pages: [[]],
-  pageMasterConfig: [{ L: false, R: false }], // प्रत्येक पानासाठी स्वतंत्र L आणि R ON/OFF स्थिती
+  pageMasterConfig: [{ L: false, R: false }],
   changeFolders: [],
   activeFolderIndex: -1,
   masterItems: [],
@@ -77,11 +77,120 @@ let activeDockTab = 'colors';
 let allPalettesHidden = false;
 let storyMode = false;
 let multiSelectTouch = false;
+let savedTextRange = null; // मजकूर सिलेक्शन टिकवून ठेवण्यासाठी
 
 const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
+
+// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे (इनपुटवर टच केल्यावरही सिलेक्शन विसरू नये म्हणून)
+document.addEventListener('selectionchange', () => {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+  const range = sel.getRangeAt(0);
+  const container = range.commonAncestorContainer.nodeType === 1
+    ? range.commonAncestorContainer
+    : range.commonAncestorContainer.parentElement;
+  if (container && container.closest && container.closest('[contenteditable="true"]')) {
+    savedTextRange = range.cloneRange();
+  }
+});
+
+function getEditableTargetForSelection() {
+  if (document.activeElement && document.activeElement.isContentEditable) {
+    return document.activeElement;
+  }
+  if (savedTextRange) {
+    const c = savedTextRange.commonAncestorContainer.nodeType === 1
+      ? savedTextRange.commonAncestorContainer
+      : savedTextRange.commonAncestorContainer.parentElement;
+    const ed = c && c.closest ? c.closest('[contenteditable="true"]') : null;
+    if (ed && document.body.contains(ed)) return ed;
+  }
+  return null;
+}
+
+function getActiveSelectionRange(editableEl) {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+    const r = sel.getRangeAt(0);
+    if (editableEl.contains(r.commonAncestorContainer)) return r;
+  }
+  if (savedTextRange && editableEl.contains(savedTextRange.commonAncestorContainer) && !savedTextRange.collapsed) {
+    return savedTextRange;
+  }
+  return null;
+}
+
+/* =========================================================
+   सिलेक्ट केलेल्या ओळींमधील Lead, शब्दांमधील Word Spacing व अक्षरांमधील Char Spacing
+   ========================================================= */
+function applySelectionSpacing(kind, rawVal) {
+  const num = parseFloat(rawVal);
+  if (isNaN(num)) return;
+
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const range = getActiveSelectionRange(editableEl);
+    if (range) {
+      const hostItemDom = editableEl.closest('.item');
+      const hostId = hostItemDom ? parseFloat(hostItemDom.dataset.id) : null;
+      const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
+
+      // जर आधीच त्या निवडीवर span लावलेला असेल तर थेट त्याचाच मान अपडेट करा (इनपुट स्लाइड/टाइप करताना)
+      let targetSpan = null;
+      const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const closestSpan = startEl && startEl.closest ? startEl.closest('.pm-sel-span') : null;
+      if (closestSpan && closestSpan.textContent === range.toString()) {
+        targetSpan = closestSpan;
+      } else {
+        pushUndo();
+        const span = document.createElement('span');
+        span.className = 'pm-sel-span';
+        const frag = range.extractContents();
+        span.appendChild(frag);
+        range.insertNode(span);
+        targetSpan = span;
+
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          const newR = document.createRange();
+          newR.selectNodeContents(targetSpan);
+          sel.addRange(newR);
+          savedTextRange = newR.cloneRange();
+        }
+      }
+
+      if (kind === 'lead') {
+        targetSpan.style.lineHeight = Math.max(4, num) + 'px';
+      } else if (kind === 'word') {
+        targetSpan.style.wordSpacing = num + 'px';
+      } else if (kind === 'char') {
+        targetSpan.style.letterSpacing = num + 'px';
+      }
+
+      if (hostObj) {
+        hostObj.richHtml = editableEl.innerHTML;
+        hostObj.text = editableEl.textContent;
+        persistLocal();
+      }
+      return;
+    }
+  }
+
+  // जर मजकूर सिलेक्ट केलेला नसेल, तर निवडलेल्या पूर्ण टेक्स्ट बॉक्सवर लागू करा
+  if (!selectedIds.length) return;
+  pushUndo();
+  getActiveItems().forEach(it => {
+    if (!selectedIds.includes(it.id) || it.locked) return;
+    if (kind === 'lead') it.leading = Math.max(4, num);
+    else if (kind === 'word') it.wordSpacing = num;
+    else if (kind === 'char') it.tracking = num;
+  });
+  renderPage();
+}
 
 function ensurePageMasterConfig(pageIdx) {
   if (!Array.isArray(state.pageMasterConfig)) state.pageMasterConfig = [];
@@ -1133,6 +1242,9 @@ function renderPage() {
     document.getElementById('objY').value = selectedEl.item.y;
     document.getElementById('objW').value = selectedEl.item.w || selectedEl.el.offsetWidth;
     document.getElementById('objH').value = selectedEl.item.h || selectedEl.el.offsetHeight;
+    if (selectedEl.item.leading) document.getElementById('lineLeading').value = selectedEl.item.leading;
+    document.getElementById('wordSpacingInput').value = selectedEl.item.wordSpacing ?? 0;
+    document.getElementById('charSpacingInput').value = selectedEl.item.tracking ?? 0;
   }
   updatePosReadout();
 
@@ -1278,6 +1390,7 @@ function threadNextTextBlock(sourceItem) {
   const half = Math.ceil(src.text.length / 2);
   const overflowPart = src.text.slice(half);
   src.text = src.text.slice(0, half);
+  src.richHtml = null;
   pushUndo();
   const nextX = Math.min(page.offsetWidth - 180, src.x + (src.w || 180) + 16);
   const nextObj = {
@@ -1382,6 +1495,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       <div class="shape-inner-text">${item.text || ''}</div>
     `;
     const inner = el.querySelector('.shape-inner-text');
+    if (item.richHtml) inner.innerHTML = item.richHtml;
     inner.style.color = strokeCol;
     inner.style.fontFamily = item.font || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
     inner.style.fontSize = (item.size || 12) + 'px';
@@ -1393,10 +1507,19 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         inner.contentEditable = 'true';
         inner.focus();
       });
-      inner.addEventListener('input', () => { if (!isLocked) { item.text = inner.textContent; persistLocal(); } });
+      inner.addEventListener('input', () => {
+        if (!isLocked) {
+          item.text = inner.textContent;
+          item.richHtml = inner.innerHTML;
+          persistLocal();
+        }
+      });
       inner.addEventListener('blur', () => {
         inner.contentEditable = 'false';
-        if (!isLocked) item.text = inner.textContent;
+        if (!isLocked) {
+          item.text = inner.textContent;
+          item.richHtml = inner.innerHTML;
+        }
         persistLocal();
       });
     }
@@ -1475,15 +1598,20 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     html += '</table>';
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
-    let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
-    if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
-    el.textContent = displayTxt;
+    if (item.richHtml && !isMasterGhost) {
+      el.innerHTML = item.richHtml;
+    } else {
+      let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
+      if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
+      el.textContent = displayTxt;
+    }
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
     el.style.fontFamily = item.font || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
     el.style.fontSize = (item.size || 12) + 'px';
     el.style.lineHeight = (item.leading || 14.4) + 'px';
     el.style.letterSpacing = (item.tracking || 0) + 'px';
+    el.style.wordSpacing = (item.wordSpacing || 0) + 'px';
     el.style.fontWeight = item.bold ? 'bold' : 'normal';
     el.style.fontStyle = item.italic ? 'italic' : 'normal';
     el.style.textDecoration = [item.underline ? 'underline' : '', item.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
@@ -1518,10 +1646,24 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         el.contentEditable = 'true';
         el.focus();
       });
-      el.addEventListener('input', () => { if (!isLocked) { item.text = el.textContent; persistLocal(); } });
-      el.addEventListener('blur', () => {
+      el.addEventListener('input', () => {
+        if (!isLocked) {
+          item.text = el.textContent;
+          item.richHtml = el.innerHTML;
+          persistLocal();
+        }
+      });
+      el.addEventListener('blur', (ev) => {
+        // जर वापरकर्ता वरच्या Control Palette मधील Lead/Word/Char इनपुटवर क्लिक करत असेल तर एडिट मोड लगेच बंद करू नका
+        const nextFocus = ev.relatedTarget;
+        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) {
+          return;
+        }
         el.contentEditable = 'false';
-        if (!isLocked) item.text = el.textContent;
+        if (!isLocked) {
+          item.text = el.textContent;
+          item.richHtml = el.innerHTML;
+        }
         switchActiveTool('pointer');
         persistLocal();
         updateSelectionVisuals();
@@ -1556,6 +1698,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('objH').value = item.h || el.offsetHeight;
       document.getElementById('rotateDeg').value = item.rotate || 0;
       document.getElementById('skewDeg').value = item.skew || 0;
+      if (item.leading) document.getElementById('lineLeading').value = item.leading;
+      document.getElementById('wordSpacingInput').value = item.wordSpacing ?? 0;
+      document.getElementById('charSpacingInput').value = item.tracking ?? 0;
 
       const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
       const cancelLp = () => clearTimeout(lpTimer);
@@ -1654,7 +1799,8 @@ page.addEventListener('pointerdown', (e) => {
     font: document.getElementById('fontFamily').value,
     size: parseFloat(document.getElementById('fontSize').value) || 12,
     leading: parseFloat(document.getElementById('lineLeading').value) || 14.4,
-    tracking: parseFloat(document.getElementById('trackPreset').value) || 0,
+    tracking: parseFloat(document.getElementById('charSpacingInput').value) || 0,
+    wordSpacing: parseFloat(document.getElementById('wordSpacingInput').value) || 0,
     rotate: parseInt(document.getElementById('rotateDeg').value, 10) || 0,
     skew: parseInt(document.getElementById('skewDeg').value, 10) || 0,
     sides: 6,
@@ -1708,11 +1854,10 @@ function applyParaProps() {
 }
 
 function applyTracking() {
-  if (!selectedIds.length) return;
-  pushUndo();
   const tr = parseFloat(document.getElementById('trackPreset').value) || 0;
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.tracking = tr; });
-  renderPage();
+  const charInp = document.getElementById('charSpacingInput');
+  if (charInp) charInp.value = tr;
+  applySelectionSpacing('char', tr);
 }
 
 function applyPos() {
@@ -2236,7 +2381,7 @@ function openPrintModal() {
   showModal(`<h3>Print / Save as PDF</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length}) — Clean Layout</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();triggerCleanPrintPreview();">Open PDF / Print</button></div>`);
 }
 
-function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text&&!i.locked)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`); }
+function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text&&!i.locked){i.text=i.text.split(a).join(b);i.richHtml=null;}}));closeModal();renderPage();">Change All</button></div>`); }
 
 function runWordCounter() {
   let w = 0;
@@ -2253,7 +2398,7 @@ function toggleStoryView() {
   } else {
     const parts = ta.value.split('\n---\n');
     const objs = getActiveItems().filter(i => i.type === 'text' && !i.locked);
-    parts.forEach((t, idx) => { if (objs[idx]) objs[idx].text = t; });
+    parts.forEach((t, idx) => { if (objs[idx]) { objs[idx].text = t; objs[idx].richHtml = null; } });
     se.style.display = 'none'; pb.style.display = 'flex'; renderPage();
   }
 }
