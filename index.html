@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Tiro+Devanagari+Marathi:ital@0;1&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 <body>
   <div class="titlebar">
@@ -313,15 +314,144 @@
       <div class="cp-stack">
         <div class="cp-row">
           <select id="fontFamily" onchange="applyFormat()">
-            <option value="'Noto Sans Devanagari', Mangal, sans-serif">Noto Sans Devanagari (मराठी)</option>
-            <option value="'Mukta', sans-serif">Mukta (मुक्ता मराठी)</option>
-            <option value="'Tiro Devanagari Marathi', serif">Tiro Devanagari Marathi</option>
-            <option value="Mangal, Kokila, sans-serif">Mangal / Kokila</option>
-            <option value="'Times New Roman', serif">Times New Roman</option>
-            <option value="Tahoma, Arial, sans-serif">Tahoma</option>
-            <option value="Georgia, serif">Georgia</option>
-            <option value="'Courier New', monospace">Courier New</option>
+            <optgroup label="Shivaji मालिका">
+              <option value="Shivaji01">Shivaji01</option>
+              <option value="Shivaji02">Shivaji02</option>
+              <option value="Shivaji03">Shivaji03</option>
+              <option value="Shivaji04">Shivaji04</option>
+              <option value="Shivaji05">Shivaji05</option>
+              <option value="Shivaji06">Shivaji06</option>
+              <option value="Shivaji07">Shivaji07</option>
+              <option value="Shivaji08">Shivaji08</option>
+              <option value="Shivaji09">Shivaji09</option>
+              <option value="Shivaji10">Shivaji10</option>
+              <option value="Shivaji Bold">Shivaji Bold</option>
+              <option value="Shivaji Normal">Shivaji Normal</option>
+              <option value="Shivaji Italic">Shivaji Italic</option>
+              <option value="Shivaji Bold Italic">Shivaji Bold Italic</option>
+            </optgroup>
+
+            <optgroup label="Kruti Dev मालिका">
+              <option value="Kruti Dev 010">Kruti Dev 010</option>
+              <option value="Kruti Dev 011">Kruti Dev 011</option>
+              <option value="Kruti Dev 012">Kruti Dev 012</option>
+              <option value="Kruti Dev 013">Kruti Dev 013</option>
+              <option value="Kruti Dev 014">Kruti Dev 014</option>
+              <option value="Kruti Dev 015">Kruti Dev 015</option>
+              <option value="Kruti Dev 016">Kruti Dev 016</option>
+              <option value="Kruti Dev 020">Kruti Dev 020</option>
+              <option value="Kruti Dev 040">Kruti Dev 040</option>
+              <option value="Kruti Dev 050">Kruti Dev 050</option>
+              <option value="Kruti Dev 055">Kruti Dev 055</option>
+              <option value="Kruti Dev 070">Kruti Dev 070</option>
+              <option value="Kruti Dev 100">Kruti Dev 100</option>
+              <option value="Kruti Dev 200">Kruti Dev 200</option>
+              <option value="Kruti Dev 710">Kruti Dev 710</option>
+            </optgroup>
+
+            <optgroup label="Kiran मालिका">
+              <option value="Kiran">Kiran</option>
+              <option value="Kiran Bold">Kiran Bold</option>
+              <option value="Kiran Regular">Kiran Regular</option>
+              <option value="Kiran Italic">Kiran Italic</option>
+              <option value="Kiran Bold Italic">Kiran Bold Italic</option>
+              <option value="Kiran01">Kiran01</option>
+              <option value="Kiran02">Kiran02</option>
+              <option value="Kiran03">Kiran03</option>
+              <option value="Kiran04">Kiran04</option>
+              <option value="Kiran05">Kiran05</option>
+              <option value="Kiran Condensed">Kiran Condensed</option>
+              <option value="Kiran Wide">Kiran Wide</option>
+              <option value="Kiran Display">Kiran Display</option>
+            </optgroup>
+
+            <optgroup label="DVBW-TT मालिका">
+              <option value="DVBW-TTSurekh">DVBW-TTSurekh</option>
+              <option value="DVBW-TTYogesh">DVBW-TTYogesh</option>
+              <option value="DVBW-TTGanesh">DVBW-TTGanesh</option>
+              <option value="DVBW-TTChanakya">DVBW-TTChanakya</option>
+              <option value="DVBW-TTAmbika">DVBW-TTAmbika</option>
+              <option value="DVBW-TTBankim">DVBW-TTBankim</option>
+              <option value="DVBW-TTBhairav">DVBW-TTBhairav</option>
+              <option value="DVBW-TTCharu">DVBW-TTCharu</option>
+              <option value="DVBW-TTDhruv">DVBW-TTDhruv</option>
+              <option value="DVBW-TTGauri">DVBW-TTGauri</option>
+              <option value="DVBW-TTNatraj">DVBW-TTNatraj</option>
+              <option value="DVBW-TTSaraswati">DVBW-TTSaraswati</option>
+              <option value="DVBW-TTTilak">DVBW-TTTilak</option>
+            </optgroup>
+
+            <optgroup label="DV-TT मालिका">
+              <option value="DV-TTSurekh">DV-TTSurekh</option>
+              <option value="DV-TTYogesh">DV-TTYogesh</option>
+              <option value="DV-TTNatraj">DV-TTNatraj</option>
+              <option value="DV-TTVartak">DV-TTVartak</option>
+              <option value="DV-TTAmbika">DV-TTAmbika</option>
+              <option value="DV-TTChanakya">DV-TTChanakya</option>
+              <option value="DV-TTGanesh">DV-TTGanesh</option>
+              <option value="DV-TTSaraswati">DV-TTSaraswati</option>
+              <option value="DV-TTTilak">DV-TTTilak</option>
+              <option value="DV1-TTSurekh">DV1-TTSurekh</option>
+              <option value="DV1-TTYogesh">DV1-TTYogesh</option>
+            </optgroup>
+
+            <optgroup label="Shree-Dev मालिका">
+              <option value="Shree-Dev-0714">Shree-Dev-0714</option>
+              <option value="Shree-Dev-0708">Shree-Dev-0708</option>
+              <option value="Shree-Dev-0709">Shree-Dev-0709</option>
+              <option value="Shree-Dev-0710">Shree-Dev-0710</option>
+              <option value="Shree-Dev-0712">Shree-Dev-0712</option>
+              <option value="Shree-Dev-0715">Shree-Dev-0715</option>
+              <option value="Shree-Dev-0701">Shree-Dev-0701</option>
+              <option value="Shree-Dev-1101">Shree-Dev-1101</option>
+              <option value="Shree-Dev-2101">Shree-Dev-2101</option>
+              <option value="Shree-Dev-3001">Shree-Dev-3001</option>
+            </optgroup>
+
+            <optgroup label="BG मालिका">
+              <option value="BG-DV-Surekh">BG-DV-Surekh</option>
+              <option value="BG-DV-Yogesh">BG-DV-Yogesh</option>
+              <option value="BG-DV-Ganesh">BG-DV-Ganesh</option>
+              <option value="BG-DV-Chanakya">BG-DV-Chanakya</option>
+              <option value="BG-DV-Priya">BG-DV-Priya</option>
+              <option value="BG-Marathi">BG-Marathi</option>
+              <option value="BG-Marathi Bold">BG-Marathi Bold</option>
+              <option value="BG-Devanagari">BG-Devanagari</option>
+              <option value="BG-01">BG-01</option>
+              <option value="BG-05">BG-05</option>
+            </optgroup>
+
+            <optgroup label="Akruti मालिका">
+              <option value="AkrutiDevPriya">AkrutiDevPriya</option>
+              <option value="AkrutiDevYogini">AkrutiDevYogini</option>
+              <option value="AkrutiDevMogara">AkrutiDevMogara</option>
+              <option value="AkrutiDevKalyani">AkrutiDevKalyani</option>
+              <option value="AkrutiDevChampa">AkrutiDevChampa</option>
+              <option value="AkrutiDevSarala">AkrutiDevSarala</option>
+              <option value="AkrutiDevRohini">AkrutiDevRohini</option>
+              <option value="AkrutiDevAjanta">AkrutiDevAjanta</option>
+            </optgroup>
+
+            <optgroup label="APS मालिका">
+              <option value="APS-DV-Prakash">APS-DV-Prakash</option>
+              <option value="APS-DV-Priyanka">APS-DV-Priyanka</option>
+              <option value="APS-DV-Yogesh">APS-DV-Yogesh</option>
+              <option value="APS-DV-Chandrika">APS-DV-Chandrika</option>
+              <option value="APS-DV-Chandan">APS-DV-Chandan</option>
+              <option value="APS-C-DV-Prakash">APS-C-DV-Prakash</option>
+            </optgroup>
+
+            <optgroup label="Unicode मालिका">
+              <option value="'Noto Sans Devanagari', Mangal, sans-serif" selected>Noto Sans Devanagari (मराठी)</option>
+              <option value="'Mukta', sans-serif">Mukta (मुक्ता मराठी)</option>
+              <option value="'Tiro Devanagari Marathi', serif">Tiro Devanagari Marathi</option>
+              <option value="Mangal, Kokila, sans-serif">Mangal / Kokila</option>
+              <option value="Aparajita">Aparajita</option>
+              <option value="Utsaah">Utsaah</option>
+              <option value="Sakal Marathi">Sakal Marathi</option>
+            </optgroup>
           </select>
+          <button type="button" id="autoConvertBtn" class="auto-convert-btn is-on" aria-pressed="true" onmousedown="event.preventDefault()" onclick="toggleAutoConvert()">Auto-Convert: ON</button>
           <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('bold')"><b>B</b></button>
           <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('italic')"><i>I</i></button>
           <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('underline')"><u>U</u></button>
