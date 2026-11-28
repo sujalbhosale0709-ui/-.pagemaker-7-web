@@ -1106,13 +1106,41 @@ function showModal(html) {
 }
 function closeModal() { document.getElementById('universalModal').style.display = 'none'; }
 
+const PAGE_SIZE_PRESETS = {
+  a4:        { label: 'A4 (595 x 842)',        w: 595, h: 842 },
+  letter:    { label: 'Letter (612 x 792)',    w: 612, h: 792 },
+  legal:     { label: 'Legal (612 x 1008)',    w: 612, h: 1008 },
+  tabloid:   { label: 'Tabloid (792 x 1224)',  w: 792, h: 1224 },
+  a3:        { label: 'A3 (842 x 1191)',        w: 842, h: 1191 },
+  a5:        { label: 'A5 (420 x 595)',        w: 420, h: 595 },
+  a6:        { label: 'A6 (298 x 420)',        w: 298, h: 420 },
+  executive: { label: 'Executive (522 x 756)', w: 522, h: 756 },
+  b4:        { label: 'B4 (JIS) (729 x 1032)', w: 729, h: 1032 },
+  b5:        { label: 'B5 (JIS) (516 x 729)',  w: 516, h: 729 },
+  statement: { label: 'Statement (396 x 612)', w: 396, h: 612 }
+};
+
+function applyPresetSize(key) {
+  const p = PAGE_SIZE_PRESETS[key];
+  if (!p) return;
+  document.getElementById('mW').value = p.w;
+  document.getElementById('mH').value = p.h;
+}
+
 function openDocSetup() {
+  const matchedKey = Object.keys(PAGE_SIZE_PRESETS).find(
+    k => PAGE_SIZE_PRESETS[k].w === state.width && PAGE_SIZE_PRESETS[k].h === state.height
+  ) || '';
+  const optionsHtml = Object.entries(PAGE_SIZE_PRESETS)
+    .map(([key, p]) => `<option value="${key}" ${matchedKey === key ? 'selected' : ''}>${p.label}</option>`)
+    .join('');
+
   showModal(`
     <h3>Document Setup</h3>
     <div class="modal-row"><span>Page Size:</span>
-      <select onchange="document.getElementById('mW').value=this.value==='a4'?595:612;document.getElementById('mH').value=this.value==='a4'?842:792;">
-        <option value="a4">A4 (595 x 842)</option>
-        <option value="letter">Letter (612 x 792)</option>
+      <select id="mPreset" onchange="applyPresetSize(this.value)">
+        <option value="" ${!matchedKey ? 'selected' : ''}>Custom</option>
+        ${optionsHtml}
       </select>
     </div>
     <div class="modal-row"><span>Dimensions:</span><span><input id="mW" type="number" value="${state.width}" style="width:65px"> x <input id="mH" type="number" value="${state.height}" style="width:65px"></span></div>
@@ -1369,7 +1397,6 @@ function openAlignObjectsModal() {
 }
 function openPreferences() { showModal(`<h3>Preferences</h3><p>1/16" Rulers | Snap: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
-/* Clean Print / PDF Trigger: Clears selection outlines & opens print/PDF preview */
 function triggerCleanPrintPreview() {
   savedSnapshot = JSON.stringify(state);
   persistLocal();
@@ -1409,7 +1436,6 @@ function toggleStoryView() {
   }
 }
 
-/* Save & Save As: Clean PDF / Print Preview without raw code or margin/box borders */
 function saveJSON() {
   triggerCleanPrintPreview();
 }
@@ -1517,7 +1543,7 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>Save, Save As आणि Print वर गुलाबी मार्जिन व टेक्स्ट बॉक्सच्या चौकटी न येता फक्त लिहिलेला मजकूर येतो.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>Document Setup मध्ये ११ डबल-रहित पेज साईजेस व Custom पर्याय उपलब्ध आहे.</p></div>`;
   } else {
     body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
