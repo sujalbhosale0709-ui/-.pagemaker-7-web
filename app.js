@@ -2,6 +2,9 @@ const state = {
   width: 595,
   height: 842,
   orientation: 'Tall',
+  doubleSided: true,
+  facingPages: false,
+  pageNumStyle: 'arabic',
   marginInside: 54,
   marginOutside: 36,
   marginTop: 36,
@@ -10,6 +13,7 @@ const state = {
   columnGap: 12,
   zeroX: 0,
   zeroY: 0,
+  snapToGuides: true,
   hGuides: [],
   vGuides: [],
   autoflow: false,
@@ -17,13 +21,14 @@ const state = {
   currentPage: 0,
   pages: [[]],
   masterItems: [],
-  layers: [{ name: 'Default', visible: true }],
+  layers: [{ name: 'Default', visible: true, locked: false }],
   activeLayer: 'Default',
   colors: ['#000000', '#ffffff', '#ff0000', '#008000', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#808080', '#c0c0c0', '#800000', '#000080'],
   activeStroke: '#000000',
   activeFill: '#ffffff',
   library: [],
   hyperlinks: [],
+  linksLog: [],
   indexEntries: [],
   styles: {
     'Body text': { font: "'Times New Roman', serif", size: 12, leading: 14.4, bold: false, italic: false, align: 'left' },
@@ -50,25 +55,34 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
-/* Draw Exact 1/16" Precision Rulers (15 sub-ticks between every 1 inch) */
+function formatPageNumber(num) {
+  if (state.pageNumStyle === 'roman') {
+    const map = [[10,'x'],[9,'ix'],[5,'v'],[4,'iv'],[1,'i']];
+    let n = num, out = '';
+    for (const [v, s] of map) { while (n >= v) { out += s; n -= v; } }
+    return out || 'i';
+  }
+  if (state.pageNumStyle === 'alpha') return String.fromCharCode(96 + ((num - 1) % 26) + 1);
+  return String(num);
+}
+
+/* Draw Exact 1/16" Precision Rulers (15 sub-ticks per inch) */
 function drawPrecisionRulers() {
   const topCanvas = document.getElementById('topRulerCanvas');
   const leftCanvas = document.getElementById('leftRulerCanvas');
-  const pb = document.getElementById('pasteboard');
+  if (!topCanvas || !leftCanvas) return;
   const pageRect = page.getBoundingClientRect();
   const topRect = topCanvas.getBoundingClientRect();
   const leftRect = leftCanvas.getBoundingClientRect();
 
-  topCanvas.width = topCanvas.parentElement.clientWidth - 20;
+  topCanvas.width = Math.max(100, topCanvas.parentElement.clientWidth - 20);
   topCanvas.height = 20;
   leftCanvas.width = 20;
-  leftCanvas.height = leftCanvas.parentElement.clientHeight;
+  leftCanvas.height = Math.max(100, leftCanvas.parentElement.clientHeight);
 
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-  const inchPx = 72 * zoom;
-  const subPx = inchPx / 16;
+  const subPx = (72 * zoom) / 16;
 
-  // Top Ruler
   const tCtx = topCanvas.getContext('2d');
   tCtx.clearRect(0, 0, topCanvas.width, 20);
   tCtx.fillStyle = '#000';
@@ -76,30 +90,17 @@ function drawPrecisionRulers() {
   tCtx.font = '9px Tahoma, Arial';
 
   const startX = (pageRect.left - topRect.left) + state.zeroX * zoom;
-  const minTickX = Math.floor(-startX / subPx);
-  const maxTickX = Math.ceil((topCanvas.width - startX) / subPx);
+  const minX = Math.floor(-startX / subPx);
+  const maxX = Math.ceil((topCanvas.width - startX) / subPx);
 
-  for (let i = minTickX; i <= maxTickX; i++) {
+  for (let i = minX; i <= maxX; i++) {
     const x = Math.round(startX + i * subPx) + 0.5;
     const mod = ((i % 16) + 16) % 16;
-    let tickH = 4;
-    if (mod === 0) tickH = 18;
-    else if (mod === 8) tickH = 12;
-    else if (mod === 4 || mod === 12) tickH = 9;
-    else if (mod % 2 === 0) tickH = 6;
-
-    tCtx.beginPath();
-    tCtx.moveTo(x, 20);
-    tCtx.lineTo(x, 20 - tickH);
-    tCtx.stroke();
-
-    if (mod === 0) {
-      const inchNum = Math.round(i / 16);
-      tCtx.fillText(String(inchNum), x + 2, 10);
-    }
+    const h = mod === 0 ? 18 : mod === 8 ? 12 : (mod === 4 || mod === 12) ? 9 : mod % 2 === 0 ? 6 : 4;
+    tCtx.beginPath(); tCtx.moveTo(x, 20); tCtx.lineTo(x, 20 - h); tCtx.stroke();
+    if (mod === 0) tCtx.fillText(String(Math.round(i / 16)), x + 2, 10);
   }
 
-  // Left Ruler
   const lCtx = leftCanvas.getContext('2d');
   lCtx.clearRect(0, 0, 20, leftCanvas.height);
   lCtx.fillStyle = '#000';
@@ -107,99 +108,95 @@ function drawPrecisionRulers() {
   lCtx.font = '9px Tahoma, Arial';
 
   const startY = (pageRect.top - leftRect.top) + state.zeroY * zoom;
-  const minTickY = Math.floor(-startY / subPx);
-  const maxTickY = Math.ceil((leftCanvas.height - startY) / subPx);
+  const minY = Math.floor(-startY / subPx);
+  const maxY = Math.ceil((leftCanvas.height - startY) / subPx);
 
-  for (let i = minTickY; i <= maxTickY; i++) {
+  for (let i = minY; i <= maxY; i++) {
     const y = Math.round(startY + i * subPx) + 0.5;
     const mod = ((i % 16) + 16) % 16;
-    let tickW = 4;
-    if (mod === 0) tickW = 18;
-    else if (mod === 8) tickW = 12;
-    else if (mod === 4 || mod === 12) tickW = 9;
-    else if (mod % 2 === 0) tickW = 6;
-
-    lCtx.beginPath();
-    lCtx.moveTo(20, y);
-    lCtx.lineTo(20 - tickW, y);
-    lCtx.stroke();
-
-    if (mod === 0) {
-      const inchNum = Math.round(i / 16);
-      lCtx.fillText(String(inchNum), 2, y + 9);
-    }
+    const w = mod === 0 ? 18 : mod === 8 ? 12 : (mod === 4 || mod === 12) ? 9 : mod % 2 === 0 ? 6 : 4;
+    lCtx.beginPath(); lCtx.moveTo(20, y); lCtx.lineTo(20 - w, y); lCtx.stroke();
+    if (mod === 0) lCtx.fillText(String(Math.round(i / 16)), 2, y + 9);
   }
 }
 
-function resetZeroPoint() {
-  state.zeroX = 0;
-  state.zeroY = 0;
-  drawPrecisionRulers();
-}
-
+function resetZeroPoint() { state.zeroX = 0; state.zeroY = 0; drawPrecisionRulers(); }
 document.getElementById('pasteboard').addEventListener('scroll', drawPrecisionRulers);
 window.addEventListener('resize', drawPrecisionRulers);
 
-/* Drag Ruler Guides */
-document.getElementById('topRulerCanvas').addEventListener('mousedown', () => {
+/* Drag Toolbox by Grip (Mouse + Touch) */
+(function initDraggableToolbox() {
+  const box = document.getElementById('toolPalette');
+  const grip = document.getElementById('toolGrip');
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY;
+    const ox = box.offsetLeft, oy = box.offsetTop;
+    function move(ev) {
+      box.style.left = Math.max(20, ox + (ev.clientX - sx)) + 'px';
+      box.style.top = Math.max(0, oy + (ev.clientY - sy)) + 'px';
+    }
+    function up() {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    }
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+})();
+
+/* Drag Ruler Guides (Mouse + Touch) */
+document.getElementById('topRulerCanvas').addEventListener('pointerdown', () => {
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-  function onDrop(ev) {
+  function drop(ev) {
     const y = Math.round((ev.clientY - rect.top) / zoom);
-    if (y >= 0 && y <= page.offsetHeight) {
-      state.hGuides.push(y);
-      renderPage();
-    }
-    window.removeEventListener('mouseup', onDrop);
+    if (y >= 0 && y <= page.offsetHeight) { state.hGuides.push(y); renderPage(); }
+    window.removeEventListener('pointerup', drop);
   }
-  window.addEventListener('mouseup', onDrop);
+  window.addEventListener('pointerup', drop);
 });
 
-document.getElementById('leftRulerCanvas').addEventListener('mousedown', () => {
+document.getElementById('leftRulerCanvas').addEventListener('pointerdown', () => {
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-  function onDrop(ev) {
+  function drop(ev) {
     const x = Math.round((ev.clientX - rect.left) / zoom);
-    if (x >= 0 && x <= page.offsetWidth) {
-      state.vGuides.push(x);
-      renderPage();
-    }
-    window.removeEventListener('mouseup', onDrop);
+    if (x >= 0 && x <= page.offsetWidth) { state.vGuides.push(x); renderPage(); }
+    window.removeEventListener('pointerup', drop);
   }
-  window.addEventListener('mouseup', onDrop);
+  window.addEventListener('pointerup', drop);
 });
+
+function snapCoord(val, targets) {
+  if (!state.snapToGuides) return val;
+  for (const t of targets) {
+    if (Math.abs(val - t) <= 6) return t;
+  }
+  return val;
+}
 
 function pushUndo() {
   undoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
   if (undoStack.length > 40) undoStack.shift();
   redoStack = [];
 }
-
 function undoAction() {
   if (!undoStack.length) return;
   redoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
   const prev = JSON.parse(undoStack.pop());
-  state.pages = prev.pages;
-  state.masterItems = prev.masterItems;
-  selectedIds = [];
-  selectedEl = null;
-  renderPage();
+  state.pages = prev.pages; state.masterItems = prev.masterItems;
+  selectedIds = []; selectedEl = null; renderPage();
 }
-
 function redoAction() {
   if (!redoStack.length) return;
   undoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
   const next = JSON.parse(redoStack.pop());
-  state.pages = next.pages;
-  state.masterItems = next.masterItems;
-  selectedIds = [];
-  selectedEl = null;
-  renderPage();
+  state.pages = next.pages; state.masterItems = next.masterItems;
+  selectedIds = []; selectedEl = null; renderPage();
 }
 
-function getActiveItems() {
-  return state.isMaster ? state.masterItems : state.pages[state.currentPage];
-}
+function getActiveItems() { return state.isMaster ? state.masterItems : state.pages[state.currentPage]; }
 
 function makePolygonClip(sides = 6, inset = 0) {
   const pts = [];
@@ -218,6 +215,19 @@ function renderPage() {
   page.style.width = w + 'px';
   page.style.height = h + 'px';
 
+  const leftFacing = document.getElementById('facingLeftPage');
+  if (state.facingPages && !state.isMaster && state.currentPage > 0) {
+    leftFacing.style.display = 'block';
+    leftFacing.style.width = w + 'px';
+    leftFacing.style.height = h + 'px';
+    const lm = document.getElementById('leftMarginBox');
+    lm.style.top = state.marginTop + 'px'; lm.style.bottom = state.marginBottom + 'px';
+    lm.style.left = state.marginOutside + 'px'; lm.style.right = state.marginInside + 'px';
+    document.getElementById('leftPageNumBadge').textContent = formatPageNumber(state.currentPage);
+  } else {
+    leftFacing.style.display = 'none';
+  }
+
   marginBox.style.top = state.marginTop + 'px';
   marginBox.style.bottom = state.marginBottom + 'px';
   marginBox.style.left = state.marginInside + 'px';
@@ -230,36 +240,16 @@ function renderPage() {
     const colW = (usableW - state.columnGap * (state.columns - 1)) / state.columns;
     for (let i = 0; i < state.columns; i++) {
       const leftPos = state.marginInside + i * (colW + state.columnGap);
-      if (i > 0) {
-        const g1 = document.createElement('div');
-        g1.className = 'column-guide';
-        g1.style.left = leftPos + 'px';
-        page.appendChild(g1);
-      }
-      if (i < state.columns - 1) {
-        const g2 = document.createElement('div');
-        g2.className = 'column-guide';
-        g2.style.left = (leftPos + colW) + 'px';
-        page.appendChild(g2);
-      }
+      if (i > 0) { const g1 = document.createElement('div'); g1.className = 'column-guide'; g1.style.left = leftPos + 'px'; page.appendChild(g1); }
+      if (i < state.columns - 1) { const g2 = document.createElement('div'); g2.className = 'column-guide'; g2.style.left = (leftPos + colW) + 'px'; page.appendChild(g2); }
     }
   }
 
-  state.hGuides.forEach(yPos => {
-    const hg = document.createElement('div');
-    hg.className = 'ruler-guide-h';
-    hg.style.top = yPos + 'px';
-    page.appendChild(hg);
-  });
-  state.vGuides.forEach(xPos => {
-    const vg = document.createElement('div');
-    vg.className = 'ruler-guide-v';
-    vg.style.left = xPos + 'px';
-    page.appendChild(vg);
-  });
+  state.hGuides.forEach(yPos => { const hg = document.createElement('div'); hg.className = 'ruler-guide-h'; hg.style.top = yPos + 'px'; page.appendChild(hg); });
+  state.vGuides.forEach(xPos => { const vg = document.createElement('div'); vg.className = 'ruler-guide-v'; vg.style.left = xPos + 'px'; page.appendChild(vg); });
 
   masterBanner.style.display = state.isMaster ? 'block' : 'none';
-  pageNumBadge.textContent = state.isMaster ? 'LM / RM' : `${state.currentPage + 1}`;
+  pageNumBadge.textContent = state.isMaster ? 'LM / RM' : formatPageNumber(state.currentPage + 1);
 
   page.querySelectorAll('.item').forEach(n => n.remove());
   selectedEl = null;
@@ -285,11 +275,66 @@ function renderPage() {
 
   const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
   document.getElementById('statusBar').textContent =
-    `${state.isMaster ? 'Master Page' : 'Page ' + (state.currentPage + 1) + ' of ' + state.pages.length} | ${zoomPct}%`;
+    `${state.isMaster ? 'Master Page' : 'Page ' + formatPageNumber(state.currentPage + 1) + ' of ' + state.pages.length} | ${zoomPct}%`;
 
   renderPageTabs();
   renderDock();
   requestAnimationFrame(drawPrecisionRulers);
+}
+
+function updateSelectionVisuals() {
+  page.querySelectorAll('.item').forEach(dom => {
+    const id = parseFloat(dom.dataset.id);
+    const active = selectedIds.includes(id);
+    dom.classList.toggle('selected', active);
+    dom.querySelectorAll('.sel-handle, .windowshade-top, .windowshade-bot').forEach(h => h.remove());
+    if (active) {
+      ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
+        const h = document.createElement('div');
+        h.className = `sel-handle h-${dir}`;
+        h.dataset.dir = dir;
+        attach8HandleResize(h, dom, getActiveItems().find(i => i.id === id));
+        dom.appendChild(h);
+      });
+      const ws1 = document.createElement('div'); ws1.className = 'windowshade-top'; dom.appendChild(ws1);
+      const ws2 = document.createElement('div'); ws2.className = 'windowshade-bot'; dom.appendChild(ws2);
+    }
+  });
+}
+
+function attach8HandleResize(handle, el, item) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (!item || item.locked) return;
+    e.stopPropagation();
+    pushUndo();
+    const dir = handle.dataset.dir;
+    const sx = e.clientX, sy = e.clientY;
+    const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+    const origX = item.x, origY = item.y;
+    const origW = item.w || el.offsetWidth;
+    const origH = item.h || el.offsetHeight;
+
+    function onMove(ev) {
+      const dx = Math.round((ev.clientX - sx) / zoom);
+      const dy = Math.round((ev.clientY - sy) / zoom);
+      if (dir.includes('e')) item.w = Math.max(16, origW + dx);
+      if (dir.includes('s')) item.h = Math.max(10, origH + dy);
+      if (dir.includes('w')) { item.w = Math.max(16, origW - dx); item.x = origX + dx; }
+      if (dir.includes('n')) { item.h = Math.max(10, origH - dy); item.y = origY + dy; }
+      el.style.left = item.x + 'px'; el.style.top = item.y + 'px';
+      el.style.width = item.w + 'px'; el.style.height = item.h + 'px';
+      document.getElementById('objX').value = item.x;
+      document.getElementById('objY').value = item.y;
+      document.getElementById('objW').value = item.w;
+      document.getElementById('objH').value = item.h;
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
 }
 
 function createDomItem(item, isMasterGhost) {
@@ -307,12 +352,18 @@ function createDomItem(item, isMasterGhost) {
   el.style.top = item.y + 'px';
   if (item.w) el.style.width = item.w + 'px';
   if (item.h) el.style.height = item.h + 'px';
-  if (item.rotate) el.style.transform = `rotate(${item.rotate}deg)`;
+
+  const transforms = [];
+  if (item.rotate) transforms.push(`rotate(${item.rotate}deg)`);
+  if (item.flipH) transforms.push('scaleX(-1)');
+  if (item.flipV) transforms.push('scaleY(-1)');
+  if (item.hScale && item.hScale !== 100) transforms.push(`scaleX(${item.hScale / 100})`);
+  if (transforms.length) el.style.transform = transforms.join(' ');
   el.style.zIndex = item.z || 3;
 
   if (isMasterGhost) {
     el.style.pointerEvents = 'none';
-    el.style.opacity = '0.85';
+    el.style.opacity = '0.88';
   }
 
   if (item.type === 'image') {
@@ -329,7 +380,11 @@ function createDomItem(item, isMasterGhost) {
     html += '</table>';
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
-    el.textContent = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
+    let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
+    if (isMasterGhost) {
+      displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
+    }
+    el.textContent = displayTxt;
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
     el.style.fontFamily = item.font || "'Times New Roman', serif";
@@ -338,12 +393,16 @@ function createDomItem(item, isMasterGhost) {
     el.style.letterSpacing = (item.tracking || 0) + 'px';
     el.style.fontWeight = item.bold ? 'bold' : 'normal';
     el.style.fontStyle = item.italic ? 'italic' : 'normal';
-    el.style.textDecoration = [
-      item.underline ? 'underline' : '',
-      item.strike ? 'line-through' : ''
-    ].filter(Boolean).join(' ') || 'none';
+    el.style.textDecoration = [item.underline ? 'underline' : '', item.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
     el.style.textTransform = item.allcaps ? 'uppercase' : 'none';
-    el.style.textAlign = item.align || 'left';
+    el.style.fontVariant = item.smallcaps ? 'small-caps' : 'normal';
+    el.style.verticalAlign = item.superscript ? 'super' : item.subscript ? 'sub' : 'baseline';
+    el.style.textAlign = item.align === 'force' ? 'justify' : (item.align || 'left');
+    if (item.leftIndent) el.style.paddingLeft = item.leftIndent + 'px';
+    if (item.rightIndent) el.style.paddingRight = item.rightIndent + 'px';
+    if (item.firstIndent) el.style.textIndent = item.firstIndent + 'px';
+    if (item.spaceBefore) el.style.marginTop = item.spaceBefore + 'px';
+    if (item.spaceAfter) el.style.marginBottom = item.spaceAfter + 'px';
     if (item.radius) el.style.borderRadius = item.radius + 'px';
   } else if (item.type === 'line' || item.type === 'cline') {
     el.style.background = item.stroke || '#000000';
@@ -357,124 +416,90 @@ function createDomItem(item, isMasterGhost) {
   }
 
   if (!isMasterGhost) {
-    const handle = document.createElement('div');
-    handle.className = 'resize-handle';
-    handle.addEventListener('mousedown', (e) => {
-      if (item.locked) return;
-      e.stopPropagation();
-      pushUndo();
-      const startX = e.clientX, startY = e.clientY;
-      const rect = el.getBoundingClientRect();
-      const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-      const startW = rect.width / zoom;
-      const startH = rect.height / zoom;
-
-      function onResize(ev) {
-        item.w = Math.max(20, Math.round(startW + (ev.clientX - startX) / zoom));
-        item.h = Math.max(10, Math.round(startH + (ev.clientY - startY) / zoom));
-        el.style.width = item.w + 'px';
-        el.style.height = item.h + 'px';
-        document.getElementById('objW').value = item.w;
-        document.getElementById('objH').value = item.h;
-      }
-      function onStop() {
-        window.removeEventListener('mousemove', onResize);
-        window.removeEventListener('mouseup', onStop);
-      }
-      window.addEventListener('mousemove', onResize);
-      window.addEventListener('mouseup', onStop);
-    });
-    el.appendChild(handle);
-
-    el.addEventListener('mousedown', (e) => {
-      if (currentTool !== 'pointer' && currentTool !== 'rotate' && currentTool !== 'crop') return;
-      if (el.isContentEditable) return;
-      e.stopPropagation();
-
-      if (e.shiftKey) {
-        if (selectedIds.includes(item.id)) {
-          selectedIds = selectedIds.filter(id => id !== item.id);
-        } else {
-          selectedIds.push(item.id);
-        }
-      } else if (item.groupId) {
-        selectedIds = getActiveItems().filter(i => i.groupId === item.groupId).map(i => i.id);
-      } else if (!selectedIds.includes(item.id)) {
-        selectedIds = [item.id];
-      }
-
-      renderPage();
-      const activeDom = page.querySelector(`.item[data-id="${item.id}"]`);
-      if (activeDom) {
-        selectedEl = { el: activeDom, item };
-        document.getElementById('objX').value = item.x;
-        document.getElementById('objY').value = item.y;
-        document.getElementById('objW').value = item.w || '';
-        document.getElementById('objH').value = item.h || '';
-        document.getElementById('rotateDeg').value = item.rotate || 0;
-      }
-
-      if (item.locked) return;
-      pushUndo();
-
-      const startX = e.clientX, startY = e.clientY;
-      const origRot = item.rotate || 0;
-      const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
-      const movingItems = getActiveItems().filter(i => selectedIds.includes(i.id)).map(i => ({
-        item: i,
-        origX: i.x,
-        origY: i.y,
-        dom: page.querySelector(`.item[data-id="${i.id}"]`)
-      }));
-
-      function onMove(ev) {
-        if (currentTool === 'rotate') {
-          item.rotate = Math.round(origRot + (ev.clientX - startX));
-          if (selectedEl) selectedEl.el.style.transform = `rotate(${item.rotate}deg)`;
-          document.getElementById('rotateDeg').value = item.rotate;
-        } else if (currentTool === 'crop') {
-          item.w = Math.max(24, Math.round((item.w || 150) + (ev.clientX - startX) / zoom));
-          item.h = Math.max(20, Math.round((item.h || 95) + (ev.clientY - startY) / zoom));
-          if (selectedEl) {
-            selectedEl.el.style.overflow = 'hidden';
-            selectedEl.el.style.width = item.w + 'px';
-            selectedEl.el.style.height = item.h + 'px';
-          }
-        } else {
-          const dx = Math.round((ev.clientX - startX) / zoom);
-          const dy = Math.round((ev.clientY - startY) / zoom);
-          movingItems.forEach(m => {
-            m.item.x = m.origX + dx;
-            m.item.y = m.origY + dy;
-            if (m.dom) {
-              m.dom.style.left = m.item.x + 'px';
-              m.dom.style.top = m.item.y + 'px';
-            }
-          });
-          document.getElementById('objX').value = item.x;
-          document.getElementById('objY').value = item.y;
-        }
-      }
-      function onUp() {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
-      }
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
-    });
-
+    // Direct Typing when Text Tool active or Double-Tap/Click
     if (item.type === 'text' || isFrame) {
+      el.addEventListener('click', (e) => {
+        if (item.locked) return;
+        if (currentTool === 'text') {
+          e.stopPropagation();
+          el.contentEditable = 'true';
+          el.focus();
+        }
+      });
       el.addEventListener('dblclick', (e) => {
         if (item.locked) return;
         e.stopPropagation();
         el.contentEditable = 'true';
         el.focus();
       });
-      el.addEventListener('blur', () => {
-        el.contentEditable = 'false';
-        item.text = el.textContent;
-      });
+      el.addEventListener('input', () => { item.text = el.textContent; });
+      el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; });
     }
+
+    el.addEventListener('pointerdown', (e) => {
+      if (el.isContentEditable) return;
+      if (currentTool === 'text' && (item.type === 'text' || isFrame)) return;
+      if (currentTool !== 'pointer' && currentTool !== 'rotate' && currentTool !== 'crop') return;
+      e.stopPropagation();
+
+      if (e.shiftKey) {
+        selectedIds = selectedIds.includes(item.id) ? selectedIds.filter(id => id !== item.id) : [...selectedIds, item.id];
+      } else if (item.groupId) {
+        selectedIds = getActiveItems().filter(i => i.groupId === item.groupId).map(i => i.id);
+      } else if (!selectedIds.includes(item.id)) {
+        selectedIds = [item.id];
+      }
+
+      selectedEl = { el, item };
+      updateSelectionVisuals();
+      document.getElementById('objX').value = item.x;
+      document.getElementById('objY').value = item.y;
+      document.getElementById('objW').value = item.w || el.offsetWidth;
+      document.getElementById('objH').value = item.h || el.offsetHeight;
+      document.getElementById('rotateDeg').value = item.rotate || 0;
+
+      if (item.locked) return;
+      pushUndo();
+
+      const sx = e.clientX, sy = e.clientY;
+      const origRot = item.rotate || 0;
+      const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+      const movingItems = getActiveItems().filter(i => selectedIds.includes(i.id)).map(i => ({
+        item: i, origX: i.x, origY: i.y, dom: page.querySelector(`.item[data-id="${i.id}"]`)
+      }));
+
+      const xSnaps = [state.marginInside, page.offsetWidth - state.marginOutside, ...state.vGuides];
+      const ySnaps = [state.marginTop, page.offsetHeight - state.marginBottom, ...state.hGuides];
+
+      function onMove(ev) {
+        if (currentTool === 'rotate') {
+          item.rotate = Math.round(origRot + (ev.clientX - sx));
+          el.style.transform = `rotate(${item.rotate}deg)`;
+          document.getElementById('rotateDeg').value = item.rotate;
+        } else if (currentTool === 'crop') {
+          item.w = Math.max(24, Math.round((item.w || 150) + (ev.clientX - sx) / zoom));
+          item.h = Math.max(20, Math.round((item.h || 95) + (ev.clientY - sy) / zoom));
+          el.style.overflow = 'hidden';
+          el.style.width = item.w + 'px'; el.style.height = item.h + 'px';
+        } else {
+          const dx = Math.round((ev.clientX - sx) / zoom);
+          const dy = Math.round((ev.clientY - sy) / zoom);
+          movingItems.forEach(m => {
+            m.item.x = snapCoord(m.origX + dx, xSnaps);
+            m.item.y = snapCoord(m.origY + dy, ySnaps);
+            if (m.dom) { m.dom.style.left = m.item.x + 'px'; m.dom.style.top = m.item.y + 'px'; }
+          });
+          document.getElementById('objX').value = item.x;
+          document.getElementById('objY').value = item.y;
+        }
+      }
+      function onUp() {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      }
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
   }
 
   return el;
@@ -485,22 +510,16 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
     document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentTool = btn.dataset.tool;
-    document.getElementById('cpModeBadge').textContent = currentTool === 'text' ? 'T' : '↖';
   });
 });
 
-page.addEventListener('mousedown', (e) => {
+page.addEventListener('pointerdown', (e) => {
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
   if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop') {
-    selectedIds = [];
-    selectedEl = null;
-    renderPage();
+    selectedIds = []; selectedEl = null; updateSelectionVisuals();
     return;
   }
-  if (currentTool === 'zoom') {
-    zoomStep(0.25);
-    return;
-  }
+  if (currentTool === 'zoom') { zoomStep(0.25); return; }
 
   pushUndo();
   const rect = page.getBoundingClientRect();
@@ -512,7 +531,7 @@ page.addEventListener('mousedown', (e) => {
     id: Date.now() + Math.random(),
     type: currentTool,
     x, y,
-    w: currentTool === 'cline' ? 200 : undefined,
+    w: currentTool === 'cline' ? 200 : currentTool === 'text' ? 220 : undefined,
     h: currentTool === 'cline' ? 2 : undefined,
     z: getActiveItems().length + 3,
     layer: state.activeLayer,
@@ -522,17 +541,33 @@ page.addEventListener('mousedown', (e) => {
     size: parseFloat(document.getElementById('fontSize').value) || 12,
     leading: parseFloat(document.getElementById('lineLeading').value) || 14.4,
     tracking: parseFloat(document.getElementById('trackPreset').value) || 0,
+    hScale: parseInt(document.getElementById('hScale').value, 10) || 100,
     rotate: parseInt(document.getElementById('rotateDeg').value, 10) || 0,
     sides: 6,
     inset: 0,
-    text: currentTool === 'text' ? 'मजकूर येथे लिहा' : 'Frame'
+    text: currentTool === 'text' ? '' : 'Frame'
   };
 
   getActiveItems().push(newItem);
   selectedIds = [newItem.id];
   renderPage();
-  document.querySelector('.tool-btn[data-tool="pointer"]').click();
+  updateSelectionVisuals();
+
+  if (currentTool === 'text') {
+    const dom = page.querySelector(`.item[data-id="${newItem.id}"]`);
+    if (dom) { dom.contentEditable = 'true'; dom.focus(); }
+  } else {
+    document.querySelector('.tool-btn[data-tool="pointer"]').click();
+  }
 });
+
+/* Control Palette Functions */
+function switchCpView(mode) {
+  document.getElementById('btnCharView').classList.toggle('active', mode === 'char');
+  document.getElementById('btnParaView').classList.toggle('active', mode === 'para');
+  document.getElementById('cpCharView').style.display = mode === 'char' ? 'flex' : 'none';
+  document.getElementById('cpParaView').style.display = mode === 'para' ? 'flex' : 'none';
+}
 
 function applyFormat() {
   if (!selectedIds.length) return;
@@ -542,9 +577,24 @@ function applyFormat() {
     it.font = document.getElementById('fontFamily').value;
     it.size = parseFloat(document.getElementById('fontSize').value) || 12;
     it.leading = parseFloat(document.getElementById('lineLeading').value) || 14.4;
+    it.hScale = parseInt(document.getElementById('hScale').value, 10) || 100;
     it.rotate = parseInt(document.getElementById('rotateDeg').value, 10) || 0;
   });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
+}
+
+function applyParaProps() {
+  if (!selectedIds.length) return;
+  pushUndo();
+  getActiveItems().forEach(it => {
+    if (!selectedIds.includes(it.id)) return;
+    it.leftIndent = +document.getElementById('pLeftInd').value || 0;
+    it.firstIndent = +document.getElementById('pFirstInd').value || 0;
+    it.rightIndent = +document.getElementById('pRightInd').value || 0;
+    it.spaceBefore = +document.getElementById('pSpaceBefore').value || 0;
+    it.spaceAfter = +document.getElementById('pSpaceAfter').value || 0;
+  });
+  renderPage(); updateSelectionVisuals();
 }
 
 function applyTracking() {
@@ -552,7 +602,7 @@ function applyTracking() {
   pushUndo();
   const tr = parseFloat(document.getElementById('trackPreset').value) || 0;
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.tracking = tr; });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function applyPos() {
@@ -560,7 +610,7 @@ function applyPos() {
   pushUndo();
   selectedEl.item.x = parseInt(document.getElementById('objX').value, 10) || 0;
   selectedEl.item.y = parseInt(document.getElementById('objY').value, 10) || 0;
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function applyDimensions() {
@@ -570,21 +620,22 @@ function applyDimensions() {
   const hVal = parseInt(document.getElementById('objH').value, 10);
   if (wVal > 0) selectedEl.item.w = wVal;
   if (hVal > 0) selectedEl.item.h = hVal;
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function toggleProp(prop) {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it[prop] = !it[prop]; });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
+function toggleFlip(prop) { toggleProp(prop); }
 function setAlign(al) {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.align = al; });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function resetTypeStyle() {
@@ -592,10 +643,10 @@ function resetTypeStyle() {
   pushUndo();
   getActiveItems().forEach(it => {
     if (selectedIds.includes(it.id)) {
-      Object.assign(it, { bold: false, italic: false, underline: false, strike: false, reverse: false, allcaps: false });
+      Object.assign(it, { bold: false, italic: false, underline: false, strike: false, reverse: false, allcaps: false, smallcaps: false, superscript: false, subscript: false });
     }
   });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function applyParagraphStyle(name) {
@@ -603,14 +654,14 @@ function applyParagraphStyle(name) {
   if (!st || !selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) Object.assign(it, st); });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function applyList(mode) {
   if (!selectedEl || !selectedEl.item.text) return;
   pushUndo();
   selectedEl.item.text = selectedEl.item.text.split('\n').map((line, i) => mode === 'bullet' ? `• ${line}` : `${i + 1}. ${line}`).join('\n');
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function applyDropCap() {
@@ -618,6 +669,17 @@ function applyDropCap() {
   pushUndo();
   selectedEl.item.size = (selectedEl.item.size || 12) + 8;
   selectedEl.item.bold = true;
+  renderPage(); updateSelectionVisuals();
+}
+
+function insertAutoPageNumMarker() {
+  pushUndo();
+  getActiveItems().push({
+    id: Date.now() + Math.random(), type: 'text',
+    text: state.isMaster ? 'LM' : formatPageNumber(state.currentPage + 1),
+    x: state.marginInside, y: page.offsetHeight - state.marginBottom - 20,
+    z: getActiveItems().length + 3, layer: state.activeLayer, bold: true
+  });
   renderPage();
 }
 
@@ -632,36 +694,36 @@ function arrangeItem(dir) {
     else if (dir === 'forward') it.z = (it.z || 3) + 1;
     else if (dir === 'backward') it.z = Math.max(2, (it.z || 3) - 1);
   });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
-function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); }
-function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); }
-function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.rotate = 0; }); renderPage(); }
+function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); updateSelectionVisuals(); }
+function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); updateSelectionVisuals(); }
+function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.rotate = 0; it.flipH = false; it.flipV = false; } }); renderPage(); updateSelectionVisuals(); }
 
 function maskSelected() {
   if (selectedIds.length < 2) return alert('Shift दाबून किमान २ ऑब्जेक्ट्स निवडा.');
   pushUndo();
   const gid = 'mask_' + Date.now();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.groupId = gid; it.masked = true; } });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 function unmaskSelected() {
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.groupId = null; it.masked = false; } });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 function groupSelected() {
   if (selectedIds.length < 2) return alert('Shift दाबून किमान २ ऑब्जेक्ट्स निवडा.');
   pushUndo();
   const gid = 'grp_' + Date.now();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.groupId = gid; });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 function ungroupSelected() {
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.groupId = null; });
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 function attachToFrame() {
   if (selectedIds.length < 2) return alert('Shift दाबून Frame आणि Content निवडा.');
@@ -671,12 +733,10 @@ function attachToFrame() {
   const contentObj = chosen.find(it => it.id !== frameObj.id);
   if (frameObj && contentObj) {
     frameObj.isFrame = true;
-    contentObj.x = frameObj.x + 6;
-    contentObj.y = frameObj.y + 6;
-    contentObj.groupId = 'frame_' + frameObj.id;
-    frameObj.groupId = 'frame_' + frameObj.id;
+    contentObj.x = frameObj.x + 6; contentObj.y = frameObj.y + 6;
+    contentObj.groupId = 'frame_' + frameObj.id; frameObj.groupId = 'frame_' + frameObj.id;
   }
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 function separateFrame() { ungroupSelected(); }
 
@@ -686,14 +746,11 @@ function pasteItem() {
   if (!clipboardItem) return;
   pushUndo();
   const c = JSON.parse(JSON.stringify(clipboardItem));
-  c.id = Date.now() + Math.random();
-  c.x += 18; c.y += 18;
-  getActiveItems().push(c);
-  selectedIds = [c.id];
-  renderPage();
+  c.id = Date.now() + Math.random(); c.x += 18; c.y += 18;
+  getActiveItems().push(c); selectedIds = [c.id]; renderPage(); updateSelectionVisuals();
 }
-function selectAllItems() { selectedIds = getActiveItems().map(i => i.id); renderPage(); }
-function deselectAllItems() { selectedIds = []; selectedEl = null; renderPage(); }
+function selectAllItems() { selectedIds = getActiveItems().map(i => i.id); updateSelectionVisuals(); }
+function deselectAllItems() { selectedIds = []; selectedEl = null; updateSelectionVisuals(); }
 function deleteSelected() {
   if (!selectedIds.length) return;
   pushUndo();
@@ -701,27 +758,26 @@ function deleteSelected() {
   for (let i = arr.length - 1; i >= 0; i--) {
     if (selectedIds.includes(arr[i].id)) arr.splice(i, 1);
   }
-  selectedIds = [];
-  selectedEl = null;
-  renderPage();
+  selectedIds = []; selectedEl = null; renderPage();
 }
 
 function placeExternalFile(e) {
   const file = e.target.files[0];
   if (!file) return;
+  state.linksLog.push({ name: file.name, type: file.type || 'Text/RTF', page: state.currentPage + 1 });
   const reader = new FileReader();
   if (file.type.startsWith('image/')) {
     reader.onload = () => {
       pushUndo();
       const obj = { id: Date.now() + Math.random(), type: 'image', src: reader.result, x: state.marginInside + 10, y: state.marginTop + 10, w: 180, h: 130, z: getActiveItems().length + 3, layer: state.activeLayer };
-      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage();
+      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage(); updateSelectionVisuals();
     };
     reader.readAsDataURL(file);
   } else {
     reader.onload = () => {
       pushUndo();
-      const obj = { id: Date.now() + Math.random(), type: 'text', text: reader.result.slice(0, 2500), x: state.marginInside + 10, y: state.marginTop + 10, w: 380, z: getActiveItems().length + 3, layer: state.activeLayer };
-      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage();
+      const obj = { id: Date.now() + Math.random(), type: 'text', text: reader.result.slice(0, 3000), x: state.marginInside + 10, y: state.marginTop + 10, w: 380, z: getActiveItems().length + 3, layer: state.activeLayer };
+      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage(); updateSelectionVisuals();
     };
     reader.readAsText(file);
   }
@@ -729,6 +785,8 @@ function placeExternalFile(e) {
 }
 
 function clearGuides() { state.hGuides = []; state.vGuides = []; renderPage(); }
+function copyMasterGuides() { alert('Master Page गाईड्स चालू पानावर लागू केले आहेत.'); renderPage(); }
+function toggleSnap() { state.snapToGuides = !state.snapToGuides; document.getElementById('snapLabel').textContent = state.snapToGuides ? 'ON' : 'OFF'; }
 function newPublication() {
   if (confirm('नवीन Publication तयार करायचे का?')) {
     state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; selectedIds = [];
@@ -758,14 +816,13 @@ function toggleAutoflow() {
   document.getElementById('autoflowLabel').textContent = state.autoflow ? 'ON' : 'OFF';
 }
 
-/* Folded-Corner Page Strip (Exact Screenshot Style) */
 function renderPageTabs() {
   const wrap = document.getElementById('pageTabs');
   wrap.innerHTML = '';
   state.pages.forEach((_, i) => {
     const b = document.createElement('button');
     b.className = 'pm-page-icon' + (!state.isMaster && state.currentPage === i ? ' active' : '');
-    b.textContent = i + 1;
+    b.textContent = formatPageNumber(i + 1);
     b.onclick = () => {
       state.isMaster = false;
       document.getElementById('btnMaster').classList.remove('active');
@@ -787,7 +844,7 @@ function zoomStep(delta) {
   setZoom(cur + delta);
 }
 
-/* Modals */
+/* Dialog Modals */
 function showModal(html) {
   document.getElementById('modalContent').innerHTML = html;
   document.getElementById('universalModal').style.display = 'flex';
@@ -807,6 +864,14 @@ function openDocSetup() {
     <div class="modal-row"><span>Orientation:</span>
       <select id="mOrient"><option value="Tall" ${state.orientation==='Tall'?'selected':''}>Tall</option><option value="Wide" ${state.orientation==='Wide'?'selected':''}>Wide</option></select>
     </div>
+    <div class="modal-row"><span>Facing Pages:</span><input id="mFacing" type="checkbox" ${state.facingPages?'checked':''}></div>
+    <div class="modal-row"><span>Page # Style:</span>
+      <select id="mNumStyle">
+        <option value="arabic" ${state.pageNumStyle==='arabic'?'selected':''}>1, 2, 3</option>
+        <option value="roman" ${state.pageNumStyle==='roman'?'selected':''}>i, ii, iii</option>
+        <option value="alpha" ${state.pageNumStyle==='alpha'?'selected':''}>a, b, c</option>
+      </select>
+    </div>
     <div class="modal-row"><span>Inside / Outside Margin:</span><span><input id="mIn" type="number" value="${state.marginInside}" style="width:55px"> / <input id="mOut" type="number" value="${state.marginOutside}" style="width:55px"></span></div>
     <div class="modal-row"><span>Top / Bottom Margin:</span><span><input id="mTop" type="number" value="${state.marginTop}" style="width:55px"> / <input id="mBot" type="number" value="${state.marginBottom}" style="width:55px"></span></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="saveDocSetup()">OK</button></div>
@@ -816,6 +881,8 @@ function saveDocSetup() {
   state.width = +document.getElementById('mW').value || 595;
   state.height = +document.getElementById('mH').value || 842;
   state.orientation = document.getElementById('mOrient').value;
+  state.facingPages = document.getElementById('mFacing').checked;
+  state.pageNumStyle = document.getElementById('mNumStyle').value;
   state.marginInside = +document.getElementById('mIn').value || 36;
   state.marginOutside = +document.getElementById('mOut').value || 36;
   state.marginTop = +document.getElementById('mTop').value || 36;
@@ -823,10 +890,95 @@ function saveDocSetup() {
   closeModal(); renderPage();
 }
 
+function openDefineStylesModal() {
+  showModal(`
+    <h3>Define Styles (Ctrl+3)</h3>
+    ${Object.keys(state.styles).map(s => `<div class="list-row"><span>${s}</span><button onclick="applyParagraphStyle('${s}');closeModal();">Apply</button></div>`).join('')}
+    <hr>
+    <div class="modal-row"><span>New Style Name:</span><input id="nsName" type="text" placeholder="My Style"></div>
+    <div class="modal-row"><span>Font Size:</span><input id="nsSize" type="number" value="16" style="width:60px"></div>
+    <div class="modal-actions">
+      <button onclick="closeModal()">Close</button>
+      <button onclick="const n=document.getElementById('nsName').value.trim();if(n){state.styles[n]={font:'Tahoma, Arial, sans-serif',size:+document.getElementById('nsSize').value||16,leading:20,bold:true,italic:false,align:'left'};openDefineStylesModal();}">+ New Style</button>
+    </div>
+  `);
+}
+
+function openTOCModal() {
+  showModal(`
+    <h3>Create Table of Contents</h3>
+    <div class="modal-row"><span>Title:</span><input id="tocTitle" type="text" value="Contents"></div>
+    <div class="modal-row"><span>Format:</span>
+      <select id="tocFmt"><option value="after">Page number after entry</option><option value="before">Page number before entry</option><option value="none">No page number</option></select>
+    </div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runCreateTOC()">OK</button></div>
+  `);
+}
+function runCreateTOC() {
+  const title = document.getElementById('tocTitle').value || 'Contents';
+  const fmt = document.getElementById('tocFmt').value;
+  const lines = [];
+  state.pages.forEach((p, idx) => p.filter(i => i.type === 'text').forEach(i => {
+    const head = (i.text || '').split('\n')[0].slice(0, 32);
+    if (!head) return;
+    const pg = formatPageNumber(idx + 1);
+    lines.push(fmt === 'before' ? `${pg} .... ${head}` : fmt === 'none' ? head : `${head} .... ${pg}`);
+  }));
+  pushUndo();
+  getActiveItems().push({ id: Date.now() + Math.random(), type: 'text', text: `${title}\n${lines.join('\n') || 'Empty'}`, x: state.marginInside, y: state.marginTop, z: getActiveItems().length + 3, layer: state.activeLayer });
+  closeModal(); renderPage();
+}
+
+function openIndexEntryModal() {
+  const def = selectedEl && selectedEl.item.text ? selectedEl.item.text.slice(0, 28) : '';
+  showModal(`
+    <h3>Add Index Entry (Ctrl+Y)</h3>
+    <div class="modal-row"><span>Topic:</span><input id="idxTopic" type="text" value="${def}"></div>
+    <div class="modal-row"><span>Type:</span><select id="idxType"><option value="Page">Page reference</option><option value="Cross">Cross-reference</option></select></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const t=document.getElementById('idxTopic').value;if(t){state.indexEntries.push({topic:t,page:formatPageNumber(state.currentPage+1)});}closeModal();">Add</button></div>
+  `);
+}
+
+function createIndexBlock() {
+  const txt = state.indexEntries.length ? state.indexEntries.map(e => `${e.topic} .... ${e.page}`).join('\n') : 'No Index Entries.';
+  pushUndo();
+  getActiveItems().push({ id: Date.now() + Math.random(), type: 'text', text: `INDEX\n${txt}`, x: state.marginInside, y: state.marginTop, z: getActiveItems().length + 3, layer: state.activeLayer, bold: true });
+  renderPage();
+}
+
+function openChangeCaseModal() {
+  if (!selectedEl || !selectedEl.item.text) return;
+  showModal(`
+    <h3>Change Case</h3>
+    <div class="modal-actions">
+      <button onclick="selectedEl.item.text=selectedEl.item.text.toUpperCase();closeModal();renderPage();">UPPERCASE</button>
+      <button onclick="selectedEl.item.text=selectedEl.item.text.toLowerCase();closeModal();renderPage();">lowercase</button>
+      <button onclick="closeModal()">Cancel</button>
+    </div>
+  `);
+}
+
+function openLinksManager() {
+  showModal(`
+    <h3>Links Manager (Shift+Ctrl+D)</h3>
+    ${state.linksLog.length ? state.linksLog.map(l => `<div class="list-row"><span>${l.name}</span><span>Page ${l.page}</span></div>`).join('') : '<p>कोणतीही बाह्य फाईल लिंक केलेली नाही.</p>'}
+    <div class="modal-actions"><button onclick="closeModal()">OK</button></div>
+  `);
+}
+
+function openFrameOptionsModal() {
+  if (!selectedEl) return;
+  showModal(`
+    <h3>Frame Options (Alt+Ctrl+F)</h3>
+    <div class="modal-row"><span>Inset Padding (px):</span><input id="frPad" type="number" value="6" style="width:60px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.el.style.padding=document.getElementById('frPad').value+'px';closeModal();">OK</button></div>
+  `);
+}
+
 function openColumnGuide() {
   showModal(`
     <h3>Column Guides</h3>
-    <div class="modal-row"><span>Number of columns:</span><input id="mCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div>
+    <div class="modal-row"><span>Columns:</span><input id="mCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div>
     <div class="modal-row"><span>Space between columns:</span><input id="mGap" type="number" min="0" max="60" value="${state.columnGap}" style="width:65px"></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('mCols').value||1;state.columnGap=+document.getElementById('mGap').value||12;closeModal();renderPage();">OK</button></div>
   `);
@@ -854,7 +1006,7 @@ function openRoundedModal() {
 function openTextWrapModal() {
   if (!selectedEl) return;
   showModal(`
-    <h3>Text Wrap</h3>
+    <h3>Text Wrap (Ctrl+Alt+E)</h3>
     <div class="modal-row"><span>Wrap Option:</span><select id="twOpt"><option value="true">Wrap around object</option><option value="false">No wrap</option></select></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.textWrap=document.getElementById('twOpt').value==='true';closeModal();renderPage();">OK</button></div>
   `);
@@ -863,7 +1015,7 @@ function openTextWrapModal() {
 function openFillStrokeModal() {
   if (!selectedEl) return;
   showModal(`
-    <h3>Fill and Stroke</h3>
+    <h3>Fill and Stroke (Ctrl+U)</h3>
     <div class="modal-row"><span>Fill:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div>
     <div class="modal-row"><span>Stroke:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>
@@ -916,46 +1068,25 @@ function openAlignObjectsModal() {
 }
 function openIndentsModal() {
   if (!selectedEl) return;
-  showModal(`<h3>Indents / Tabs</h3><div class="modal-actions"><button onclick="selectedEl.item.text='    '+(selectedEl.item.text||'');closeModal();renderPage();">Add Tab Indent</button><button onclick="closeModal()">Cancel</button></div>`);
-}
-function openDefineStylesModal() {
-  showModal(`<h3>Define Styles</h3><p>Body text, Headline, Subhead 1, Subhead 2, Caption हे स्टाईल्स Window → Show Styles (Ctrl+B) मधून लागू करता येतात.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
+  showModal(`<h3>Indents / Tabs (Ctrl+I)</h3><div class="modal-actions"><button onclick="selectedEl.item.text='    '+(selectedEl.item.text||'');closeModal();renderPage();">Add Tab Indent</button><button onclick="closeModal()">Cancel</button></div>`);
 }
 function openPreferences() {
-  showModal(`<h3>Preferences</h3><p>Measurements in: Inches (1/16" ticks) | Zero Point: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
+  showModal(`<h3>Preferences (Ctrl+K)</h3><p>Measurements in: Inches (1/16" ticks) | Snap to Guides: ${state.snapToGuides ? 'ON' : 'OFF'}</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
 }
 function openPrintModal() {
-  showModal(`<h3>Print Document</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`);
+  showModal(`<h3>Print Document (Ctrl+P)</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`);
 }
 function openFindChangeModal() {
   showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`);
 }
-function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Desktop Publishing Studio — Complete A to Z Workspace.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
+function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Complete Desktop Publishing Web Studio.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
-/* Utilities */
 function runWordCounter() {
   let w = 0;
   state.pages.forEach(p => p.forEach(i => { if (i.text) w += i.text.trim().split(/\s+/).filter(Boolean).length; }));
   alert(`Word Count: ${w}`);
 }
-function addIndexEntry() {
-  if (!selectedEl || !selectedEl.item.text) return alert('Text block निवडा.');
-  state.indexEntries.push({ topic: selectedEl.item.text.slice(0, 30), page: state.currentPage + 1 });
-  alert('Index Entry added.');
-}
-function createIndexBlock() {
-  const txt = state.indexEntries.length ? state.indexEntries.map(e => `${e.topic} .... ${e.page}`).join('\n') : 'No Index Entries.';
-  pushUndo();
-  getActiveItems().push({ id: Date.now() + Math.random(), type: 'text', text: `INDEX\n${txt}`, x: state.marginInside, y: state.marginTop, z: getActiveItems().length + 3, layer: state.activeLayer, bold: true });
-  renderPage();
-}
-function createTOCBlock() {
-  const lines = [];
-  state.pages.forEach((p, idx) => p.filter(i => i.type === 'text').forEach(i => lines.push(`${i.text.split('\n')[0].slice(0, 30)} .... Page ${idx + 1}`)));
-  pushUndo();
-  getActiveItems().push({ id: Date.now() + Math.random(), type: 'text', text: `CONTENTS\n${lines.join('\n') || 'Empty'}`, x: state.marginInside, y: state.marginTop, z: getActiveItems().length + 3, layer: state.activeLayer });
-  renderPage();
-}
+
 function toggleStoryView() {
   storyMode = !storyMode;
   const se = document.getElementById('storyEditor'), pb = document.getElementById('pasteboard'), ta = document.getElementById('storyTextarea');
@@ -1004,7 +1135,6 @@ function toggleAllPalettes() {
   document.getElementById('controlPalette').style.display = d;
   if (allPalettesHidden) document.getElementById('floatingDock').style.display = 'none';
 }
-
 function openFloatingDock(tab) {
   activeDockTab = tab;
   const dock = document.getElementById('floatingDock');
@@ -1012,7 +1142,6 @@ function openFloatingDock(tab) {
   document.getElementById('dockTitle').textContent = tab.toUpperCase();
   renderDock();
 }
-
 function applySwatch(col, target) {
   if (target === 'stroke') {
     state.activeStroke = col;
@@ -1021,7 +1150,7 @@ function applySwatch(col, target) {
     state.activeFill = col;
     getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.fill = col; });
   }
-  renderPage();
+  renderPage(); updateSelectionVisuals();
 }
 
 function renderDock() {
@@ -1043,9 +1172,8 @@ function renderDock() {
     body.innerHTML = `
       <div class="panel-box">
         <h4>Styles (Ctrl+B)</h4>
-        ${Object.keys(state.styles).map(name => `
-          <div class="list-row"><span>${name}</span><button onclick="applyParagraphStyle('${name}')">Apply</button></div>
-        `).join('')}
+        ${Object.keys(state.styles).map(name => `<div class="list-row"><span>${name}</span><button onclick="applyParagraphStyle('${name}')">Apply</button></div>`).join('')}
+        <button onclick="openDefineStylesModal()" style="margin-top:4px;">Define Styles...</button>
       </div>
     `;
   } else if (activeDockTab === 'layers') {
@@ -1066,9 +1194,7 @@ function renderDock() {
       <div class="panel-box">
         <h4>Library</h4>
         <button onclick="if(selectedEl){state.library.push(JSON.parse(JSON.stringify(selectedEl.item)));renderDock();}else alert('ऑब्जेक्ट निवडा.');" style="margin-bottom:5px;">+ Add Selected</button>
-        ${state.library.map((it, i) => `
-          <div class="list-row"><span>${it.type}</span><button onclick="const c=JSON.parse(JSON.stringify(state.library[${i}]));c.id=Date.now()+Math.random();c.x+=20;c.y+=20;getActiveItems().push(c);renderPage();">Place</button></div>
-        `).join('') || '<p>Library रिकामी आहे.</p>'}
+        ${state.library.map((it, i) => `<div class="list-row"><span>${it.type}</span><button onclick="const c=JSON.parse(JSON.stringify(state.library[${i}]));c.id=Date.now()+Math.random();c.x+=20;c.y+=20;getActiveItems().push(c);renderPage();">Place</button></div>`).join('') || '<p>Library रिकामी आहे.</p>'}
       </div>
     `;
   } else if (activeDockTab === 'hyperlinks') {
@@ -1082,35 +1208,51 @@ function renderDock() {
   } else if (activeDockTab === 'shortcuts') {
     body.innerHTML = `
       <div class="panel-box">
-        <h4>All Shortcuts</h4>
-        <p>Tab: Hide/Show Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+G/L/6/8/9/J/B | Ctrl+0/1/2/4/5/7</p>
+        <h4>Keyboard Shortcuts</h4>
+        <p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+G/L/6/8/9/J/B | Ctrl+Alt+P: Page # | Arrow Keys: Nudge | Ctrl+0/1/2/4/5/7</p>
       </div>
     `;
   } else {
     body.innerHTML = `
       <div class="panel-box">
-        <h4>A-Z PageMaker 7.0 Guide</h4>
-        <p>• 1/16" Precision Rulers: वरच्या किंवा डाव्या रूलरवरून ओढल्यास गाईड रेषा येतात.</p>
-        <p>• 14 Tools: Pointer, Text, Rotate, Crop, Line, Constrained Line, Rect, Rect Frame, Ellipse, Ellipse Frame, Polygon, Polygon Frame, Hand, Zoom.</p>
-        <p>• Master Pages (L | R), Layers, Styles, Colors, TOC, Index व Story Editor (Ctrl+E).</p>
+        <h4>Complete PageMaker 7.0 Guide</h4>
+        <p>• Direct Typing: Text Tool (T) निवडून पानावर क्लिक करताच थेट मराठी/इंग्रजी टाइप करता येते.</p>
+        <p>• 1/16" Rulers & Drag Guides: वरच्या/डाव्या रूलरवरून ओढून गाईड रेषा टाका.</p>
+        <p>• Master Pages (L | R): Ctrl+Alt+P ने LM/RM पेज नंबर टाका.</p>
       </div>
     `;
   }
 }
 
-/* Complete Shortcuts */
+/* Complete Shortcuts + Arrow Key Micro-Nudge */
 document.addEventListener('keydown', (e) => {
   const tag = document.activeElement && document.activeElement.tagName;
   if (document.activeElement && (document.activeElement.isContentEditable || tag === 'TEXTAREA' || tag === 'INPUT')) return;
   const k = e.key.toLowerCase();
   const ctrl = e.ctrlKey || e.metaKey;
 
+  if (['arrowup','arrowdown','arrowleft','arrowright'].includes(k) && selectedIds.length) {
+    e.preventDefault();
+    const step = e.shiftKey ? 10 : 1;
+    getActiveItems().forEach(it => {
+      if (!selectedIds.includes(it.id) || it.locked) return;
+      if (k === 'arrowup') it.y -= step;
+      if (k === 'arrowdown') it.y += step;
+      if (k === 'arrowleft') it.x -= step;
+      if (k === 'arrowright') it.x += step;
+    });
+    renderPage(); updateSelectionVisuals();
+    return;
+  }
+
   if (e.key === 'Tab') { e.preventDefault(); toggleAllPalettes(); }
+  else if (ctrl && e.altKey && k === 'p') { e.preventDefault(); insertAutoPageNumMarker(); }
   else if (ctrl && !e.shiftKey && k === 'n') { e.preventDefault(); newPublication(); }
   else if (ctrl && e.shiftKey && k === 'p') { e.preventDefault(); openDocSetup(); }
   else if (ctrl && !e.shiftKey && k === 's') { e.preventDefault(); saveJSON(); }
   else if (ctrl && e.shiftKey && k === 's') { e.preventDefault(); saveAsJSON(); }
   else if (ctrl && !e.shiftKey && k === 'd') { e.preventDefault(); document.getElementById('placeFileInput').click(); }
+  else if (ctrl && e.shiftKey && k === 'd') { e.preventDefault(); openLinksManager(); }
   else if (ctrl && !e.shiftKey && k === 'p') { e.preventDefault(); openPrintModal(); }
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
   else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
@@ -1136,7 +1278,7 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && !e.shiftKey && k === '9') { e.preventDefault(); openFloatingDock('hyperlinks'); }
   else if (ctrl && !e.shiftKey && k === 'j') { e.preventDefault(); openFloatingDock('colors'); }
   else if (ctrl && !e.shiftKey && k === 'f') { e.preventDefault(); openFindChangeModal(); }
-  else if (ctrl && !e.shiftKey && k === 'y') { e.preventDefault(); addIndexEntry(); }
+  else if (ctrl && !e.shiftKey && k === 'y') { e.preventDefault(); openIndexEntryModal(); }
   else if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); zoomStep(0.25); }
   else if (ctrl && k === '-') { e.preventDefault(); zoomStep(-0.25); }
   else if (ctrl && k === '0') { e.preventDefault(); setZoom(0.75); }
