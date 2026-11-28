@@ -67,14 +67,16 @@
         <button onclick="goToPagePrompt()">Go to Page... <span>Alt+Ctrl+G</span></button>
         <button onclick="openInsertPagesModal()">Insert Pages...</button>
         <button onclick="openRemovePagesModal()">Remove Pages...</button>
-        <button onclick="openSortPagesModal()">Sort Pages...</button>
+        <button onclick="openSortPagesModal()">Sort Pages (Drag)...</button>
         <div class="sep"></div>
         <button onclick="prevPage()">Go Back <span>Ctrl+PgUp</span></button>
         <button onclick="nextPage()">Go Forward <span>Ctrl+PgDn</span></button>
         <div class="sep"></div>
         <button onclick="openColumnGuide()">Column Guides...</button>
+        <button onclick="openGridManagerModal()">Grid Manager...</button>
         <button onclick="copyMasterGuides()">Copy Master Guides</button>
         <button onclick="clearGuides()">Clear Ruler Guides</button>
+        <button onclick="toggleLockGuides()">Lock Guides: <span id="lockGuidesLabel">OFF</span></button>
         <button onclick="toggleSnap()">Snap to Guides: <span id="snapLabel">ON</span></button>
         <button onclick="toggleAutoflow()">Autoflow: <span id="autoflowLabel">OFF</span></button>
       </div>
@@ -119,6 +121,7 @@
         <button onclick="openFrameOptionsModal()">Frame Options... <span>Alt+Ctrl+F</span></button>
         <button onclick="attachToFrame()">Frame: Attach Content <span>Ctrl+U</span></button>
         <button onclick="separateFrame()">Frame: Separate Content</button>
+        <button onclick="convertFrameGraphic()">Frame ↔ Graphic Convert</button>
         <button onclick="threadNextTextBlock()">Thread Text to Next Block</button>
         <div class="sep"></div>
         <button onclick="arrangeItem('front')">Bring to Front <span>Shift+Ctrl+]</span></button>
@@ -150,10 +153,12 @@
         <button onclick="openFindChangeModal()">Find... <span>Ctrl+F</span></button>
         <button onclick="openFindChangeModal()">Change... <span>Ctrl+H</span></button>
         <button onclick="openChangeCaseModal()">Change Case...</button>
-        <button onclick="openDefineColorsModal()">Define Colors... (CMYK/RGB)</button>
+        <button onclick="openDefineColorsModal()">Define Colors (CMYK/RGB)...</button>
+        <button onclick="openBookModal()">Book Palette...</button>
         <button onclick="openRunningHeadersModal()">Running Headers & Footers...</button>
         <button onclick="balanceColumns()">Balance Columns</button>
         <button onclick="buildBooklet()">Build Booklet...</button>
+        <button onclick="saveForServiceProvider()">Save For Service Provider...</button>
         <button onclick="runWordCounter()">Plug-ins: Word Counter</button>
         <button onclick="applyDropCap()">Plug-ins: Drop Cap</button>
         <button onclick="insertAutoPageNumMarker()">Insert Page # Marker <span>Ctrl+Alt+P</span></button>
@@ -216,7 +221,7 @@
   <div class="main-desk">
     <!-- Top 1/16" Precision Ruler -->
     <div class="top-ruler-row">
-      <div class="zero-corner" title="Reset Zero Point (0,0)" onclick="resetZeroPoint()">+</div>
+      <div class="zero-corner" id="zeroCorner" title="Drag onto page to set Zero Point (0,0) | Click to Reset">+</div>
       <canvas id="topRulerCanvas" height="20"></canvas>
     </div>
 
@@ -290,12 +295,25 @@
       </div>
     </div>
 
-    <!-- Bottom Control Palette (Draggable + Character A & Paragraph ¶ Views) -->
+    <!-- Bottom Control Palette (9-Dot Proxy + Character A & Paragraph ¶ Views) -->
     <div class="control-palette" id="controlPalette">
       <div class="cp-grip" id="cpGrip" title="Control Palette"></div>
       <div class="cp-mode-col">
         <button class="cp-tab active" id="btnCharView" onclick="switchCpView('char')" title="Character View">A</button>
         <button class="cp-tab" id="btnParaView" onclick="switchCpView('para')" title="Paragraph View">¶</button>
+      </div>
+
+      <!-- 9-Dot Reference Point Proxy -->
+      <div class="proxy-box" id="proxyBox" title="Reference Point Proxy">
+        <span class="proxy-dot active" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
+        <span class="proxy-dot" onclick="selectProxyDot(this)"></span>
       </div>
 
       <!-- Character View Controls -->
@@ -333,6 +351,7 @@
             <label>H-Scale:<input type="number" id="hScale" value="100" min="50" max="250" onchange="applyFormat()" />%</label>
             <label>Y:<input type="number" id="objY" placeholder="Y" onchange="applyPos()" /></label>
             <label>H:<input type="number" id="objH" placeholder="H" onchange="applyDimensions()" /></label>
+            <label>Skew:<input type="number" id="skewDeg" value="0" min="-45" max="45" onchange="applyFormat()" />°</label>
             <select id="zoomSelect" onchange="setZoom(this.value)" title="Zoom">
               <option value="0.5">50%</option>
               <option value="0.75">75%</option>
@@ -378,6 +397,22 @@
       <button class="page-nav-btn" onclick="addPage()" title="Insert Page">+</button>
       <button class="page-nav-btn" onclick="removeCurrentPage()" title="Remove Page">-</button>
     </div>
+  </div>
+
+  <!-- Right-Click / Long-Press Context Menu -->
+  <div class="context-menu" id="contextMenu" style="display:none;">
+    <button onclick="cutItem();hideContextMenu()">Cut <span>Ctrl+X</span></button>
+    <button onclick="copyItem();hideContextMenu()">Copy <span>Ctrl+C</span></button>
+    <button onclick="pasteItem();hideContextMenu()">Paste <span>Ctrl+V</span></button>
+    <div class="sep"></div>
+    <button onclick="arrangeItem('front');hideContextMenu()">Bring to Front</button>
+    <button onclick="arrangeItem('back');hideContextMenu()">Send to Back</button>
+    <button onclick="groupSelected();hideContextMenu()">Group <span>Ctrl+G</span></button>
+    <button onclick="ungroupSelected();hideContextMenu()">Ungroup</button>
+    <button onclick="toggleLock();hideContextMenu()">Lock/Unlock <span>Ctrl+L</span></button>
+    <div class="sep"></div>
+    <button onclick="openTextWrapModal();hideContextMenu()">Text Wrap...</button>
+    <button onclick="openFillStrokeModal();hideContextMenu()">Fill & Stroke...</button>
   </div>
 
   <!-- Universal Dialog Modal -->
