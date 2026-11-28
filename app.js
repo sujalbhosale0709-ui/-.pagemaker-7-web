@@ -11,14 +11,34 @@ const state = {
   activeLayer: 'Layer 1'
 };
 
+let historyStack = [];
+let clipboardItem = null;
 let currentTool = 'pointer';
 let selectedEl = null;
 let activeDockTab = 'layers';
+let palettesHidden = false;
 
 const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
+
+function pushHistory() {
+  historyStack.push(JSON.stringify({
+    pages: state.pages,
+    masterItems: state.masterItems
+  }));
+  if (historyStack.length > 30) historyStack.shift();
+}
+
+function undoAction() {
+  if (!historyStack.length) return;
+  const prev = JSON.parse(historyStack.pop());
+  state.pages = prev.pages;
+  state.masterItems = prev.masterItems;
+  selectedEl = null;
+  renderPage();
+}
 
 function getActiveItems() {
   return state.isMaster ? state.masterItems : state.pages[state.currentPage];
@@ -67,11 +87,15 @@ function renderPage() {
 }
 
 function createDomItem(item, isMasterGhost) {
-  const el = document.createElement('div');
-  el.className = `item ${item.type}-item` + (item.locked ? ' locked' : '');
+  const el = document.createElement(item.type === 'image' ? 'img' : 'div');
+  el.className = `item ${item.type}-item` +
+    (item.locked ? ' locked' : '') +
+    (item.textWrap ? ' text-wrap' : '');
   el.dataset.id = item.id;
   el.style.left = item.x + 'px';
   el.style.top = item.y + 'px';
+  if (item.w) el.style.width = item.w + 'px';
+  if (item.h) el.style.height = item.h + 'px';
   el.style.zIndex = item.z || 3;
 
   if (isMasterGhost) {
@@ -79,7 +103,9 @@ function createDomItem(item, isMasterGhost) {
     el.style.opacity = '0.85';
   }
 
-  if (item.type === 'text') {
+  if (item.type === 'image') {
+    el.src = item.src;
+  } else if (item.type === 'text') {
     el.textContent = item.text || 'मजकूर येथे लिहा';
     el.style.color = item.stroke || '#000000';
     el.style.fontFamily = item.font || 'Tahoma, Arial, sans-serif';
@@ -93,12 +119,41 @@ function createDomItem(item, isMasterGhost) {
   } else if (item.type === 'frame') {
     el.textContent = item.text || 'Frame';
     el.style.borderColor = item.stroke || '#2563eb';
+    if (item.radius) el.style.borderRadius = item.radius + 'px';
   } else {
     el.style.border = `2px solid ${item.stroke || '#000000'}`;
     el.style.background = item.fill || '#ffffff';
+    if (item.radius) el.style.borderRadius = item.radius + 'px';
   }
 
   if (!isMasterGhost) {
+    const handle = document.createElement('div');
+    handle.className = 'resize-handle';
+    handle.addEventListener('mousedown', (e) => {
+      if (item.locked) return;
+      e.stopPropagation();
+      pushHistory();
+      const startX = e.clientX, startY = e.clientY;
+      const rect = el.getBoundingClientRect();
+      const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+      const startW = rect.width / zoom;
+      const startH = rect.height / zoom;
+
+      function onResize(ev) {
+        item.w = Math.max(20, Math.round(startW + (ev.clientX - startX) / zoom));
+        item.h = Math.max(12, Math.round(startH + (ev.clientY - startY) / zoom));
+        el.style.width = item.w + 'px';
+        el.style.height = item.h + 'px';
+      }
+      function onStop() {
+        window.removeEventListener('mousemove', onResize);
+        window.removeEventListener('mouseup', onStop);
+      }
+      window.addEventListener('mousemove', onResize);
+      window.addEventListener('mouseup', onStop);
+    });
+    el.appendChild(handle);
+
     el.addEventListener('mousedown', (e) => {
       if (currentTool !== 'pointer') return;
       if (item.type === 'text' && el.isContentEditable) return;
@@ -106,12 +161,14 @@ function createDomItem(item, isMasterGhost) {
       selectDomItem(el, item);
       if (item.locked) return;
 
+      pushHistory();
       const startX = e.clientX, startY = e.clientY;
       const origX = item.x, origY = item.y;
+      const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
 
       function onMove(ev) {
-        item.x = origX + ev.clientX - startX;
-        item.y = origY + ev.clientY - startY;
+        item.x = Math.round(origX + (ev.clientX - startX) / zoom);
+        item.y = Math.round(origY + (ev.clientY - startY) / zoom);
         el.style.left = item.x + 'px';
         el.style.top = item.y + 'px';
       }
@@ -162,6 +219,7 @@ page.addEventListener('mousedown', (e) => {
     return;
   }
 
+  pushHistory();
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   const x = Math.round((e.clientX - rect.left) / zoom);
@@ -178,6 +236,7 @@ page.addEventListener('mousedown', (e) => {
     font: document.getElementById('fontFamily').value,
     size: parseInt(document.getElementById('fontSize').value, 10) || 16,
     align: document.getElementById('textAlign').value,
+    radius: parseInt(document.getElementById('cornerRadius').value, 10) || 0,
     text: currentTool === 'text' ? 'मजकूर येथे लिहा' : 'Frame'
   };
 
@@ -189,39 +248,75 @@ page.addEventListener('mousedown', (e) => {
   document.querySelector('.tool-btn[data-tool="pointer"]').click();
 });
 
+function placeImageFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    pushHistory();
+    getActiveItems().push({
+      id: Date.now() + Math.random(),
+      type: 'image',
+      src: reader.result,
+      x: state.margin + 20,
+      y: state.margin + 20,
+      w: 180,
+      h: 130,
+      z: getActiveItems().length + 3,
+      layer: state.activeLayer
+    });
+    renderPage();
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+
 function applyFormat() {
   if (!selectedEl || selectedEl.item.locked) return;
+  pushHistory();
   const it = selectedEl.item;
   it.stroke = document.getElementById('strokeColor').value;
   it.fill = document.getElementById('fillColor').value;
   it.font = document.getElementById('fontFamily').value;
   it.size = parseInt(document.getElementById('fontSize').value, 10) || 16;
   it.align = document.getElementById('textAlign').value;
+  it.radius = parseInt(document.getElementById('cornerRadius').value, 10) || 0;
   renderPage();
 }
 
 function toggleBold() {
   if (!selectedEl || selectedEl.item.type !== 'text') return;
+  pushHistory();
   selectedEl.item.bold = !selectedEl.item.bold;
   renderPage();
 }
 function toggleItalic() {
   if (!selectedEl || selectedEl.item.type !== 'text') return;
+  pushHistory();
   selectedEl.item.italic = !selectedEl.item.italic;
   renderPage();
 }
 function toggleUnderline() {
   if (!selectedEl || selectedEl.item.type !== 'text') return;
+  pushHistory();
   selectedEl.item.underline = !selectedEl.item.underline;
   renderPage();
 }
 
 function arrangeItem(dir) {
   if (!selectedEl) return;
+  pushHistory();
   const items = getActiveItems();
   const maxZ = Math.max(3, ...items.map(i => i.z || 3));
   const minZ = Math.min(3, ...items.map(i => i.z || 3));
   selectedEl.item.z = dir === 'front' ? maxZ + 1 : minZ;
+  renderPage();
+}
+
+function toggleTextWrap() {
+  if (!selectedEl) return;
+  pushHistory();
+  selectedEl.item.textWrap = !selectedEl.item.textWrap;
   renderPage();
 }
 
@@ -231,8 +326,37 @@ function toggleLock() {
   renderPage();
 }
 
+function copyItem() {
+  if (!selectedEl) return;
+  clipboardItem = JSON.parse(JSON.stringify(selectedEl.item));
+}
+
+function pasteItem() {
+  if (!clipboardItem) return;
+  pushHistory();
+  const clone = JSON.parse(JSON.stringify(clipboardItem));
+  clone.id = Date.now() + Math.random();
+  clone.x += 16;
+  clone.y += 16;
+  getActiveItems().push(clone);
+  renderPage();
+}
+
+function groupSelected() {
+  if (!selectedEl) return;
+  selectedEl.item.grouped = true;
+  alert('Selected item marked as Grouped.');
+}
+
+function ungroupSelected() {
+  if (!selectedEl) return;
+  selectedEl.item.grouped = false;
+  alert('Selected item Ungrouped.');
+}
+
 function deleteSelected() {
   if (!selectedEl) return;
+  pushHistory();
   const arr = getActiveItems();
   const idx = arr.findIndex(i => i.id === selectedEl.item.id);
   if (idx > -1) arr.splice(idx, 1);
@@ -281,6 +405,7 @@ function openColumnGuide() {
 }
 
 function setZoom(val) {
+  document.getElementById('zoomSelect').value = String(val);
   document.getElementById('pageStage').style.transform = `scale(${val})`;
 }
 
@@ -320,9 +445,12 @@ function loadJSON(e) {
   reader.readAsText(file);
 }
 
-function toggleSideDock() {
-  const dock = document.getElementById('sideDock');
-  dock.style.display = dock.style.display === 'none' ? 'flex' : 'none';
+function toggleAllPalettes() {
+  palettesHidden = !palettesHidden;
+  const disp = palettesHidden ? 'none' : '';
+  document.getElementById('toolPalette').style.display = disp;
+  document.getElementById('controlPalette').style.display = disp;
+  document.getElementById('sideDock').style.display = palettesHidden ? 'none' : 'flex';
 }
 
 function switchDock(tab, btn) {
@@ -347,7 +475,7 @@ function renderDock() {
         `).join('')}
       </div>
       <div class="guide-card">
-        <h4>Table of Contents / Text Blocks</h4>
+        <h4>Table of Contents / Index</h4>
         ${textItems.length ? textItems.map(t => `<div>• ${t.text.slice(0, 32)} (Page ${state.currentPage + 1})</div>`).join('') : '<div>कोणताही मजकूर नाही.</div>'}
       </div>
     `;
@@ -355,19 +483,19 @@ function renderDock() {
     body.innerHTML = `
       <div class="guide-card">
         <h4>Adobe PageMaker 7.0 परिचय</h4>
-        <p>डेस्कटॉप पब्लिशिंग (DTP) प्रोग्राम—डॉक्युमेंट, न्यूजपेपर, पुस्तक तयार करण्यासाठी[span_0](start_span)[span_0](end_span). मुख्य भाग: Title bar, Tool palette, Control palette[span_1](start_span)[span_1](end_span).</p>
+        <p>डेस्कटॉप पब्लिशिंग (DTP) प्रोग्राम—डॉक्युमेंट, न्यूजपेपर, पुस्तक तयार करण्यासाठी[span_10](start_span)[span_10](end_span). मुख्य भाग: Title bar, Tool palette, Control palette[span_11](start_span)[span_11](end_span).</p>
       </div>
       <div class="guide-card">
         <h4>Document Setup व Page Layout</h4>
-        <p>Page size (A4, Letter), Tall/Wide orientation, Double-sided/Facing pages, Margins, Insert/Remove/Sort pages, Column Guides व Autoflow[span_2](start_span)[span_2](end_span)[span_3](start_span)[span_3](end_span)[span_4](start_span)[span_4](end_span)[span_5](start_span)[span_5](end_span).</p>
+        <p>Page size (A4, Letter), Tall/Wide orientation, Double-sided/Facing pages, Margins, Insert/Remove/Sort pages, Column Guides व Autoflow[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span)[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span).</p>
       </div>
       <div class="guide-card">
         <h4>Text, Styles, TOC & Index</h4>
-        <p>Font, Size, Leading, Bold/Italic/Underline, Alignment, Define Styles, Create TOC आणि Create Index[span_6](start_span)[span_6](end_span)[span_7](start_span)[span_7](end_span)[span_8](start_span)[span_8](end_span)[span_9](start_span)[span_9](end_span)[span_10](start_span)[span_10](end_span)[span_11](start_span)[span_11](end_span)[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span).</p>
+        <p>Font, Size, Leading, Bold/Italic/Underline, Alignment, Define Styles, Create TOC आणि Create Index[span_16](start_span)[span_16](end_span)[span_17](start_span)[span_17](end_span)[span_18](start_span)[span_18](end_span)[span_19](start_span)[span_19](end_span)[span_20](start_span)[span_20](end_span)[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span)[span_23](start_span)[span_23](end_span).</p>
       </div>
       <div class="guide-card">
         <h4>Objects, Frame, Text Wrap & Master Page</h4>
-        <p>Line, Rectangle, Ellipse, Polygon, Rounded Corners, Fill/Stroke, Attach/Separate Frame, Arrange, Group, Lock, Mask/Unmask, Text Wrap, Layers आणि Master Page (L/R)[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span)[span_16](start_span)[span_16](end_span)[span_17](start_span)[span_17](end_span)[span_18](start_span)[span_18](end_span)[span_19](start_span)[span_19](end_span)[span_20](start_span)[span_20](end_span)[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span)[span_23](start_span)[span_23](end_span)[span_24](start_span)[span_24](end_span).</p>
+        <p>Line, Rectangle, Ellipse, Polygon, Rounded Corners, Fill/Stroke, Attach/Separate Frame, Arrange, Group, Lock, Mask/Unmask, Text Wrap, Layers आणि Master Page (L/R)[span_24](start_span)[span_24](end_span)[span_25](start_span)[span_25](end_span)[span_26](start_span)[span_26](end_span)[span_27](start_span)[span_27](end_span)[span_28](start_span)[span_28](end_span)[span_29](start_span)[span_29](end_span)[span_30](start_span)[span_30](end_span)[span_31](start_span)[span_31](end_span)[span_32](start_span)[span_32](end_span)[span_33](start_span)[span_33](end_span)[span_34](start_span)[span_34](end_span).</p>
       </div>
     `;
   } else {
@@ -376,17 +504,34 @@ function renderDock() {
         <h4>PDF मधील महत्त्वाचे Shortcuts</h4>
         <table>
           <tr><th>Key</th><th>Function</th></tr>
-          <tr><td>Ctrl + N / O / S / P</td><td>New / Open / Save / Print[span_25](start_span)[span_25](end_span)</td></tr>
-          <tr><td>Ctrl + Z / X / C / V</td><td>Undo / Cut / Copy / Paste[span_26](start_span)[span_26](end_span)[span_27](start_span)[span_27](end_span)</td></tr>
-          <tr><td>Ctrl + G / Shift+Ctrl+G</td><td>Group / Ungroup[span_28](start_span)[span_28](end_span)</td></tr>
-          <tr><td>Ctrl + L / Ctrl+Alt+L</td><td>Lock / Unlock[span_29](start_span)[span_29](end_span)</td></tr>
-          <tr><td>Ctrl + 6 / Ctrl+Shift+6</td><td>Mask / Unmask[span_30](start_span)[span_30](end_span)</td></tr>
-          <tr><td>Ctrl + 8 / Ctrl+Shift+8</td><td>Layers / Master Pages[span_31](start_span)[span_31](end_span)</td></tr>
-          <tr><td>Ctrl + 0 / 1 / 5 / 7 / 2</td><td>Fit / 100% / 50% / 75% / 200%[span_32](start_span)[span_32](end_span)[span_33](start_span)[span_33](end_span)</td></tr>
+          <tr><td>Ctrl + S / P</td><td>Save / Print[span_35](start_span)[span_35](end_span)[span_36](start_span)[span_36](end_span)[span_37](start_span)[span_37](end_span)</td></tr>
+          <tr><td>Ctrl + Z / C / V</td><td>Undo / Copy / Paste[span_38](start_span)[span_38](end_span)[span_39](start_span)[span_39](end_span)</td></tr>
+          <tr><td>Tab</td><td>Hide / Show Palettes[span_40](start_span)[span_40](end_span)[span_41](start_span)[span_41](end_span)</td></tr>
+          <tr><td>Delete / Backspace</td><td>Delete Selected[span_42](start_span)[span_42](end_span)</td></tr>
         </table>
       </div>
     `;
   }
 }
+
+document.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.isContentEditable) return;
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    toggleAllPalettes();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    undoAction();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+    copyItem();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
+    pasteItem();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    saveJSON();
+  } else if (e.key === 'Delete') {
+    deleteSelected();
+  }
+});
 
 renderPage();
