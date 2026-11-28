@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Adobe PageMaker® 7.0 — Authentic Web Studio</title>
+  <title>Adobe PageMaker® 7.0 — Web Studio</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <!-- Windows / PageMaker 7.0 Title Bar -->
   <div class="titlebar">
     <div class="title-left">
       <span class="app-badge">P7</span>
@@ -17,9 +16,7 @@
     <div class="title-right" id="statusBar">Ready | 100%</div>
   </div>
 
-  <!-- Complete 9-Menu Bar -->
   <div class="menubar" id="menubar">
-    <!-- File -->
     <div class="menu-group">
       <button class="menu-title">File</button>
       <div class="dropdown">
@@ -38,7 +35,6 @@
       </div>
     </div>
 
-    <!-- Edit -->
     <div class="menu-group">
       <button class="menu-title">Edit</button>
       <div class="dropdown">
@@ -58,7 +54,6 @@
       </div>
     </div>
 
-    <!-- Layout -->
     <div class="menu-group">
       <button class="menu-title">Layout</button>
       <div class="dropdown">
@@ -71,14 +66,13 @@
         <button onclick="nextPage()">Go Forward <span>Ctrl+PgDn</span></button>
         <div class="sep"></div>
         <button onclick="openColumnGuide()">Column Guides...</button>
-        <button onclick="addHorizontalGuide()">Add Horizontal Ruler Guide</button>
-        <button onclick="addVerticalGuide()">Add Vertical Ruler Guide</button>
+        <button onclick="addHorizontalGuide()">Add Horizontal Guide</button>
+        <button onclick="addVerticalGuide()">Add Vertical Guide</button>
         <button onclick="clearGuides()">Clear Guides</button>
         <button onclick="toggleAutoflow()">Autoflow: <span id="autoflowLabel">OFF</span></button>
       </div>
     </div>
 
-    <!-- Type -->
     <div class="menu-group">
       <button class="menu-title">Type</button>
       <div class="dropdown">
@@ -102,7 +96,6 @@
       </div>
     </div>
 
-    <!-- Element -->
     <div class="menu-group">
       <button class="menu-title">Element</button>
       <div class="dropdown">
@@ -110,10 +103,10 @@
         <button onclick="attachToFrame()">Frame: Attach Content <span>Ctrl+U</span></button>
         <button onclick="separateFrame()">Frame: Separate Content</button>
         <div class="sep"></div>
-        <button onclick="arrangeItem('front')">Arrange: Bring to Front <span>Shift+Ctrl+]</span></button>
-        <button onclick="arrangeItem('forward')">Arrange: Bring Forward <span>Ctrl+]</span></button>
-        <button onclick="arrangeItem('backward')">Arrange: Send Backward <span>Ctrl+[</span></button>
-        <button onclick="arrangeItem('back')">Arrange: Send to Back <span>Shift+Ctrl+[</span></button>
+        <button onclick="arrangeItem('front')">Bring to Front <span>Shift+Ctrl+]</span></button>
+        <button onclick="arrangeItem('forward')">Bring Forward <span>Ctrl+]</span></button>
+        <button onclick="arrangeItem('backward')">Send Backward <span>Ctrl+[</span></button>
+        <button onclick="arrangeItem('back')">Send to Back <span>Shift+Ctrl+[</span></button>
         <div class="sep"></div>
         <button onclick="openAlignObjectsModal()">Align Objects... <span>Shift+Ctrl+E</span></button>
         <button onclick="openTextWrapModal()">Text Wrap... <span>Ctrl+Alt+E</span></button>
@@ -130,7 +123,6 @@
       </div>
     </div>
 
-    <!-- Utilities -->
     <div class="menu-group">
       <button class="menu-title">Utilities</button>
       <div class="dropdown">
@@ -138,7 +130,7 @@
         <button onclick="openFindChangeModal()">Change... <span>Ctrl+H</span></button>
         <button onclick="runWordCounter()">Plug-ins: Word Counter</button>
         <button onclick="applyDropCap()">Plug-ins: Drop Cap</button>
-        <button onclick="openBookletInfo()">Plug-ins: Build Booklet Info</button>
+        <button onclick="openBookletInfo()">Plug-ins: Build Booklet</button>
         <div class="sep"></div>
         <button onclick="addIndexEntry()">Index Entry... <span>Ctrl+Y</span></button>
         <button onclick="createIndexBlock()">Create Index...</button>
@@ -146,7 +138,6 @@
       </div>
     </div>
 
-    <!-- View -->
     <div class="menu-group">
       <button class="menu-title">View</button>
       <div class="dropdown">
@@ -163,7 +154,6 @@
       </div>
     </div>
 
-    <!-- Window -->
     <div class="menu-group">
       <button class="menu-title">Window</button>
       <div class="dropdown">
@@ -180,12 +170,12 @@
       </div>
     </div>
 
-    <!-- Help -->
     <div class="menu-group">
       <button class="menu-title">Help</button>
       <div class="dropdown">
         <button onclick="openAboutModal()">About PageMaker 7.0...</button>
-        <button onclick="openShortcutsModal()">Complete Shortcut Reference...</button>
+        <button onclick="openPdfNotesModal()">PDF Complete Notes (48 Pages)...</button>
+        <button onclick="openShortcutsModal()">All Keyboard Shortcuts...</button>
       </div>
     </div>
 
@@ -193,7 +183,6 @@
     <input type="file" id="loadInput" accept=".json" style="display:none" onchange="loadJSON(event)" />
   </div>
 
-  <!-- PageMaker 7.0 Control Palette (Text & Object Controls) -->
   <div class="control-palette" id="controlPalette">
     <span class="cp-mode" id="cpModeBadge">T / OBJ</span>
     <label>Style:
@@ -252,9 +241,7 @@
     </label>
   </div>
 
-  <!-- Main Workspace -->
   <div class="workspace-wrap">
-    <!-- Classic 14-Tool Palette -->
     <div class="tool-palette" id="toolPalette">
       <div class="palette-cap">Tools</div>
       <button class="tool-btn active" data-tool="pointer" title="Pointer Tool">↖</button>
@@ -273,7 +260,6 @@
       <button class="tool-btn" data-tool="zoom" title="Zoom Tool (Shift+Alt+F7)">🔍</button>
     </div>
 
-    <!-- Center Pasteboard & Story Editor -->
     <div class="center-area">
       <div class="story-editor" id="storyEditor" style="display:none;">
         <div class="story-header">
@@ -283,18 +269,21 @@
         <textarea id="storyTextarea" placeholder="येथे संपूर्ण मजकूर एडिट करा..."></textarea>
       </div>
 
-      <div class="pasteboard" id="pasteboard">
-        <div class="ruler-top">0" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 1" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 3" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 4" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 5" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 6" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 7" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8"</div>
-        <div class="page-stage" id="pageStage">
-          <div class="page" id="page">
-            <div class="master-banner" id="masterBanner">Master Page (LM / RM)</div>
-            <div class="margin-box" id="marginBox"></div>
-            <div class="page-num-badge" id="pageNumBadge">1</div>
+      <div class="ruler-top" id="rulerTop">0" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 1" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 3" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 4" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 5" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 6" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 7" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8"</div>
+
+      <div class="pasteboard-body">
+        <div class="ruler-left" id="rulerLeft">0"<br><br><br>1"<br><br><br>2"<br><br><br>3"<br><br><br>4"<br><br><br>5"<br><br><br>6"<br><br><br>7"<br><br><br>8"<br><br><br>9"<br><br><br>10"<br><br><br>11"</div>
+        <div class="pasteboard" id="pasteboard">
+          <div class="page-stage" id="pageStage">
+            <div class="page" id="page">
+              <div class="master-banner" id="masterBanner">Master Page (LM / RM)</div>
+              <div class="margin-box" id="marginBox"></div>
+              <div class="page-num-badge" id="pageNumBadge">1</div>
+            </div>
           </div>
         </div>
       </div>
 
-      <!-- PageMaker Bottom Page Navigation Strip: L R 1 2 3... -->
       <div class="page-bar">
         <button class="lm-btn" onclick="switchToMaster()" title="Master Pages (L | R)">L | R</button>
         <div id="pageTabs" style="display:flex; gap:3px; flex-wrap:wrap;"></div>
@@ -304,7 +293,6 @@
       </div>
     </div>
 
-    <!-- Right Palettes Dock: Colors, Styles, Layers, Library, Hyperlinks -->
     <div class="side-dock" id="sideDock">
       <div class="dock-tabs">
         <button class="active" data-dock="colors" onclick="switchDock('colors', this)">Colors</button>
@@ -317,7 +305,6 @@
     </div>
   </div>
 
-  <!-- Dialog Modal -->
   <div class="modal-backdrop" id="universalModal">
     <div class="modal" id="modalContent"></div>
   </div>
