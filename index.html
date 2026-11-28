@@ -4,26 +4,34 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Adobe PageMaker 7.0 — Web Workspace & Guide</title>
-  <link rel="stylesheet" href="app.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
   <!-- Menu Bar -->
   <div class="menubar">
     <button onclick="openDocSetup()">File / Setup</button>
+    <button onclick="document.getElementById('placeImgInput').click()">Place Image</button>
+    <input type="file" id="placeImgInput" accept="image/*" style="display:none" onchange="placeImageFile(event)" />
     <button onclick="saveJSON()">Save</button>
     <button onclick="document.getElementById('loadInput').click()">Open</button>
     <input type="file" id="loadInput" accept=".json" style="display:none" onchange="loadJSON(event)" />
     <button onclick="window.print()">Print</button>
-    <button onclick="arrangeItem('front')">Bring to Front</button>
-    <button onclick="arrangeItem('back')">Send to Back</button>
-    <button onclick="toggleLock()">Lock/Unlock</button>
+    <button onclick="undoAction()">Undo</button>
+    <button onclick="copyItem()">Copy</button>
+    <button onclick="pasteItem()">Paste</button>
+    <button onclick="arrangeItem('front')">Front</button>
+    <button onclick="arrangeItem('back')">Back</button>
+    <button onclick="groupSelected()">Group</button>
+    <button onclick="ungroupSelected()">Ungroup</button>
+    <button onclick="toggleTextWrap()">Text Wrap</button>
+    <button onclick="toggleLock()">Lock</button>
     <button onclick="deleteSelected()">Delete</button>
-    <button onclick="toggleSideDock()">Hide/Show Panel</button>
+    <button onclick="toggleAllPalettes()">Hide/Show All (Tab)</button>
   </div>
 
   <!-- Control Palette -->
-  <div class="control-palette">
+  <div class="control-palette" id="controlPalette">
     <label>Font:
       <select id="fontFamily" onchange="applyFormat()">
         <option value="Tahoma, Arial, sans-serif">Tahoma</option>
@@ -33,7 +41,7 @@
       </select>
     </label>
     <label>Size:
-      <input type="number" id="fontSize" value="16" min="8" max="120" style="width:52px" onchange="applyFormat()" />
+      <input type="number" id="fontSize" value="16" min="8" max="140" style="width:52px" onchange="applyFormat()" />
     </label>
     <button onclick="toggleBold()"><b>B</b></button>
     <button onclick="toggleItalic()"><i>I</i></button>
@@ -44,6 +52,9 @@
       <option value="right">Right</option>
       <option value="justify">Justify</option>
     </select>
+    <label>Corner:
+      <input type="number" id="cornerRadius" value="0" min="0" max="80" style="width:48px" onchange="applyFormat()" />
+    </label>
     <label>Stroke/Text:
       <input type="color" id="strokeColor" value="#000000" onchange="applyFormat()" />
     </label>
