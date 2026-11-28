@@ -77,14 +77,14 @@ let activeDockTab = 'colors';
 let allPalettesHidden = false;
 let storyMode = false;
 let multiSelectTouch = false;
-let savedTextRange = null; // मजकूर सिलेक्शन टिकवून ठेवण्यासाठी
+let savedTextRange = null; // सिलेक्ट केलेल्या अक्षर/शब्द/ओळींची रेंज
 
 const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
-// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे (इनपुटवर टच केल्यावरही सिलेक्शन विसरू नये म्हणून)
+// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे
 document.addEventListener('selectionchange', () => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -123,64 +123,83 @@ function getActiveSelectionRange(editableEl) {
   return null;
 }
 
+function syncHostFromEditable(editableEl) {
+  const hostItemDom = editableEl.closest('.item');
+  const hostId = hostItemDom ? parseFloat(hostItemDom.dataset.id) : null;
+  const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
+  if (hostObj) {
+    hostObj.richHtml = editableEl.innerHTML;
+    hostObj.text = editableEl.textContent;
+    persistLocal();
+  }
+}
+
+// सिलेक्ट केलेल्या अक्षर/शब्द/ओळींवर span लावून त्यावर स्टाईल लागू करणे
+function applyStyleToSelectedRange(editableEl, applyFn) {
+  const range = getActiveSelectionRange(editableEl);
+  if (!range) return false;
+
+  pushUndo();
+  const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+  const closestSpan = startEl && startEl.closest ? startEl.closest('.pm-sel-span') : null;
+
+  let targetSpan = null;
+  if (closestSpan && closestSpan.textContent === range.toString()) {
+    targetSpan = closestSpan;
+  } else {
+    const span = document.createElement('span');
+    span.className = 'pm-sel-span';
+    const frag = range.extractContents();
+    span.appendChild(frag);
+    range.insertNode(span);
+    targetSpan = span;
+
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      const newR = document.createRange();
+      newR.selectNodeContents(targetSpan);
+      sel.addRange(newR);
+      savedTextRange = newR.cloneRange();
+    }
+  }
+
+  applyFn(targetSpan);
+  syncHostFromEditable(editableEl);
+  return true;
+}
+
 /* =========================================================
-   सिलेक्ट केलेल्या ओळींमधील Lead, शब्दांमधील Word Spacing व अक्षरांमधील Char Spacing
+   + / − स्टेप बटणे व सिलेक्ट केलेल्या भागावर Lead / Word / Char
    ========================================================= */
+function stepSpacing(kind, delta) {
+  const inputId = kind === 'lead' ? 'lineLeading' : (kind === 'word' ? 'wordSpacingInput' : 'charSpacingInput');
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const cur = parseFloat(inp.value) || 0;
+  const nextVal = Math.round((cur + delta) * 100) / 100;
+  inp.value = nextVal;
+  applySelectionSpacing(kind, nextVal);
+}
+
 function applySelectionSpacing(kind, rawVal) {
   const num = parseFloat(rawVal);
   if (isNaN(num)) return;
 
   const editableEl = getEditableTargetForSelection();
   if (editableEl) {
-    const range = getActiveSelectionRange(editableEl);
-    if (range) {
-      const hostItemDom = editableEl.closest('.item');
-      const hostId = hostItemDom ? parseFloat(hostItemDom.dataset.id) : null;
-      const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
-
-      // जर आधीच त्या निवडीवर span लावलेला असेल तर थेट त्याचाच मान अपडेट करा (इनपुट स्लाइड/टाइप करताना)
-      let targetSpan = null;
-      const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-      const closestSpan = startEl && startEl.closest ? startEl.closest('.pm-sel-span') : null;
-      if (closestSpan && closestSpan.textContent === range.toString()) {
-        targetSpan = closestSpan;
-      } else {
-        pushUndo();
-        const span = document.createElement('span');
-        span.className = 'pm-sel-span';
-        const frag = range.extractContents();
-        span.appendChild(frag);
-        range.insertNode(span);
-        targetSpan = span;
-
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          const newR = document.createRange();
-          newR.selectNodeContents(targetSpan);
-          sel.addRange(newR);
-          savedTextRange = newR.cloneRange();
-        }
-      }
-
+    const applied = applyStyleToSelectedRange(editableEl, (span) => {
       if (kind === 'lead') {
-        targetSpan.style.lineHeight = Math.max(4, num) + 'px';
+        span.style.lineHeight = Math.max(4, num) + 'px';
       } else if (kind === 'word') {
-        targetSpan.style.wordSpacing = num + 'px';
+        span.style.wordSpacing = num + 'px';
       } else if (kind === 'char') {
-        targetSpan.style.letterSpacing = num + 'px';
+        span.style.letterSpacing = num + 'px';
       }
-
-      if (hostObj) {
-        hostObj.richHtml = editableEl.innerHTML;
-        hostObj.text = editableEl.textContent;
-        persistLocal();
-      }
-      return;
-    }
+    });
+    if (applied) return;
   }
 
-  // जर मजकूर सिलेक्ट केलेला नसेल, तर निवडलेल्या पूर्ण टेक्स्ट बॉक्सवर लागू करा
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
@@ -1514,7 +1533,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
           persistLocal();
         }
       });
-      inner.addEventListener('blur', () => {
+      inner.addEventListener('blur', (ev) => {
+        const nextFocus = ev.relatedTarget;
+        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) return;
         inner.contentEditable = 'false';
         if (!isLocked) {
           item.text = inner.textContent;
@@ -1654,7 +1675,6 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         }
       });
       el.addEventListener('blur', (ev) => {
-        // जर वापरकर्ता वरच्या Control Palette मधील Lead/Word/Char इनपुटवर क्लिक करत असेल तर एडिट मोड लगेच बंद करू नका
         const nextFocus = ev.relatedTarget;
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) {
           return;
@@ -1819,7 +1839,7 @@ page.addEventListener('pointerdown', (e) => {
   }
 });
 
-/* Control Palette & Typography Functions */
+/* Control Palette & Typography Functions (Selection-Aware) */
 function switchCpView(mode) {
   document.getElementById('btnCharView').classList.toggle('active', mode === 'char');
   document.getElementById('btnParaView').classList.toggle('active', mode === 'para');
@@ -1828,15 +1848,31 @@ function switchCpView(mode) {
 }
 
 function applyFormat() {
+  const fontVal = document.getElementById('fontFamily').value;
+  const sizeVal = parseFloat(document.getElementById('fontSize').value) || 12;
+  const leadVal = parseFloat(document.getElementById('lineLeading').value) || 14.4;
+  const rotVal = parseInt(document.getElementById('rotateDeg').value, 10) || 0;
+  const skewVal = parseInt(document.getElementById('skewDeg').value, 10) || 0;
+
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const applied = applyStyleToSelectedRange(editableEl, (span) => {
+      span.style.fontFamily = fontVal;
+      span.style.fontSize = sizeVal + 'px';
+      span.style.lineHeight = leadVal + 'px';
+    });
+    if (applied) return;
+  }
+
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
     if (!selectedIds.includes(it.id) || it.locked) return;
-    it.font = document.getElementById('fontFamily').value;
-    it.size = parseFloat(document.getElementById('fontSize').value) || 12;
-    it.leading = parseFloat(document.getElementById('lineLeading').value) || 14.4;
-    it.rotate = parseInt(document.getElementById('rotateDeg').value, 10) || 0;
-    it.skew = parseInt(document.getElementById('skewDeg').value, 10) || 0;
+    it.font = fontVal;
+    it.size = sizeVal;
+    it.leading = leadVal;
+    it.rotate = rotVal;
+    it.skew = skewVal;
   });
   renderPage();
 }
@@ -1884,11 +1920,36 @@ function applyDimensions() {
 }
 
 function toggleProp(prop) {
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const applied = applyStyleToSelectedRange(editableEl, (span) => {
+      if (prop === 'bold') {
+        const cur = span.style.fontWeight === 'bold';
+        span.style.fontWeight = cur ? 'normal' : 'bold';
+      } else if (prop === 'italic') {
+        const cur = span.style.fontStyle === 'italic';
+        span.style.fontStyle = cur ? 'normal' : 'italic';
+      } else if (prop === 'underline') {
+        const hasU = span.style.textDecoration.includes('underline');
+        span.style.textDecoration = hasU ? 'none' : 'underline';
+      } else if (prop === 'strike') {
+        const hasS = span.style.textDecoration.includes('line-through');
+        span.style.textDecoration = hasS ? 'none' : 'line-through';
+      } else if (prop === 'reverse') {
+        const isRev = span.style.backgroundColor === 'rgb(0, 0, 0)' || span.style.backgroundColor === '#000000';
+        span.style.backgroundColor = isRev ? 'transparent' : '#000000';
+        span.style.color = isRev ? 'inherit' : '#ffffff';
+      }
+    });
+    if (applied) return;
+  }
+
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it[prop] = !it[prop]; });
   renderPage();
 }
+
 function setAlign(al) {
   if (!selectedIds.length) return;
   pushUndo();
@@ -2547,8 +2608,8 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
   else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
   else if (ctrl && !e.shiftKey && k === 'x') { e.preventDefault(); cutItem(); }
-  else if (ctrl && !e.shiftKey && k === 'c') { copyItem(); }
-  else if (ctrl && !e.shiftKey && k === 'v') { pasteItem(); }
+  else if (ctrl && !e.shiftKey && k === 'c') { e.preventDefault(); copyItem(); }
+  else if (ctrl && !e.shiftKey && k === 'v') { e.preventDefault(); pasteItem(); }
   else if (ctrl && !e.shiftKey && k === 'a') { e.preventDefault(); selectAllItems(); }
   else if (ctrl && e.shiftKey && k === 'a') { e.preventDefault(); deselectAllItems(); }
   else if (ctrl && !e.shiftKey && k === 'e') { e.preventDefault(); toggleStoryView(); }
