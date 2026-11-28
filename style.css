@@ -287,9 +287,10 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .sort-thumb { background: #fff; border: 1px solid #000; padding: 12px 4px; text-align: center; font-weight: bold; cursor: grab; }
 
 @media print {
-  .titlebar, .menubar, .touch-strip, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge { display: none !important; }
-  body, .main-desk, .desk-middle, .pasteboard { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; }
-  .page { box-shadow: none !important; border: none !important; }
-  .item.selected { outline: none !important; }
+  .titlebar, .menubar, .touch-strip, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge, .margin-box, .column-guide, .master-banner { display: none !important; }
+  body, .main-desk, .desk-middle, .pasteboard, .page-stage, .spread-wrap { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; display: block !important; transform: none !important; }
+  .page { box-shadow: none !important; border: none !important; margin: 0 auto !important; }
+  .item { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
+  .text-item, .frame-item { border: none !important; outline: none !important; background: transparent !important; }
   .item.nonprinting { display: none !important; }
 }
