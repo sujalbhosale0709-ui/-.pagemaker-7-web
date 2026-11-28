@@ -1,1 +1,348 @@
-shieid
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PageMaker 7.0 Web Prototype</title>
+  <style>
+    * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: #5a5a5a; color: #111; user-select: none; }
+
+    /* Menu Bar */
+    .menubar {
+      background: #ece9d8; border-bottom: 1px solid #808080;
+      padding: 4px 8px; display: flex; gap: 14px; font-size: 13px;
+    }
+    .menubar button {
+      background: none; border: none; cursor: pointer; padding: 2px 6px; font-size: 13px;
+    }
+    .menubar button:hover { background: #316ac5; color: #fff; }
+
+    /* Control Palette */
+    .control-palette {
+      background: #ece9d8; border-bottom: 1px solid #808080;
+      padding: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px;
+    }
+    .control-palette label { display: flex; align-items: center; gap: 4px; }
+    .control-palette input, .control-palette select { font-size: 12px; padding: 2px 4px; }
+
+    /* Main Layout */
+    .workspace-wrap {
+      display: flex; height: calc(100vh - 70px); position: relative; overflow: hidden;
+    }
+
+    /* Tool Palette */
+    .tool-palette {
+      width: 66px; background: #ece9d8; border-right: 1px solid #808080;
+      padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start;
+      z-index: 10;
+    }
+    .tool-btn {
+      height: 28px; border: 1px solid #7f9db9; background: #f5f4ea;
+      cursor: pointer; font-size: 12px; font-weight: bold;
+    }
+    .tool-btn.active {
+      background: #316ac5; color: #fff; border-color: #1d468a;
+    }
+
+    /* Pasteboard & Page */
+    .pasteboard {
+      flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start;
+      padding: 30px; background: #707070;
+    }
+    .page {
+      position: relative; background: #fff; width: 595px; height: 842px; /* A4 approx at 72dpi scaled */
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45); overflow: hidden;
+    }
+    .margin-box {
+      position: absolute; border: 1px dashed #3b82f6; pointer-events: none;
+    }
+
+    /* Objects on Page */
+    .item {
+      position: absolute; cursor: move;
+    }
+    .item.selected {
+      outline: 1.5px solid #0055ff;
+    }
+    .text-item {
+      min-width: 90px; min-height: 28px; padding: 4px; white-space: pre-wrap;
+    }
+    .text-item[contenteditable="true"] {
+      cursor: text; outline: 1.5px dashed #0055ff;
+    }
+    .rect-item { width: 140px; height: 90px; }
+    .ellipse-item { width: 120px; height: 90px; border-radius: 50%; }
+    .line-item { width: 150px; height: 4px; background: #000; }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      justify-content: center; align-items: center; z-index: 50;
+    }
+    .modal {
+      background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
+      padding: 14px; width: 320px; font-size: 13px;
+    }
+    .modal h3 { margin: 0 0 10px; font-size: 14px; }
+    .modal-row { display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+
+  <div class="menubar">
+    <button onclick="openDocSetup()">File / Document Setup</button>
+    <button onclick="deleteSelected()">Delete Selected</button>
+    <button onclick="clearPage()">Clear Page</button>
+  </div>
+
+  <div class="control-palette">
+    <label>Font:
+      <select id="fontFamily" onchange="applyFormat()">
+        <option value="Tahoma, Arial, sans-serif">Tahoma</option>
+        <option value="Georgia, serif">Georgia</option>
+        <option value="'Courier New', monospace">Courier New</option>
+      </select>
+    </label>
+    <label>Size:
+      <input type="number" id="fontSize" value="16" min="8" max="96" style="width:54px" onchange="applyFormat()" />
+    </label>
+    <button onclick="toggleBold()"><b>B</b></button>
+    <button onclick="toggleItalic()"><i>I</i></button>
+    <label>Text/Stroke Color:
+      <input type="color" id="strokeColor" value="#000000" onchange="applyFormat()" />
+    </label>
+    <label>Fill Color:
+      <input type="color" id="fillColor" value="#ffffff" onchange="applyFormat()" />
+    </label>
+  </div>
+
+  <div class="workspace-wrap">
+    <div class="tool-palette">
+      <button class="tool-btn active" data-tool="pointer" title="Pointer">↖</button>
+      <button class="tool-btn" data-tool="text" title="Text Tool">T</button>
+      <button class="tool-btn" data-tool="line" title="Line Tool">／</button>
+      <button class="tool-btn" data-tool="rect" title="Rectangle Tool">□</button>
+      <button class="tool-btn" data-tool="ellipse" title="Ellipse Tool">○</button>
+    </div>
+
+    <div class="pasteboard" id="pasteboard">
+      <div class="page" id="page">
+        <div class="margin-box" id="marginBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Document Setup Modal -->
+  <div class="modal-backdrop" id="docModal">
+    <div class="modal">
+      <h3>Document Setup</h3>
+      <div class="modal-row">
+        <span>Page Size:</span>
+        <select id="pageSizeSelect" onchange="presetSize()">
+          <option value="a4">A4 (595 x 842)</option>
+          <option value="letter">Letter (612 x 792)</option>
+        </select>
+      </div>
+      <div class="modal-row">
+        <span>Width (px):</span>
+        <input type="number" id="docWidth" value="595" style="width:80px" />
+      </div>
+      <div class="modal-row">
+        <span>Height (px):</span>
+        <input type="number" id="docHeight" value="842" style="width:80px" />
+      </div>
+      <div class="modal-row">
+        <span>Margin (px):</span>
+        <input type="number" id="docMargin" value="36" style="width:80px" />
+      </div>
+      <div class="modal-actions">
+        <button onclick="closeDocSetup()">Cancel</button>
+        <button onclick="applyDocSetup()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const page = document.getElementById('page');
+    const marginBox = document.getElementById('marginBox');
+    let currentTool = 'pointer';
+    let selectedItem = null;
+
+    function updateMargins(marginPx = 36) {
+      marginBox.style.top = marginPx + 'px';
+      marginBox.style.left = marginPx + 'px';
+      marginBox.style.right = marginPx + 'px';
+      marginBox.style.bottom = marginPx + 'px';
+    }
+    updateMargins(36);
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+      });
+    });
+
+    function selectItem(el) {
+      if (selectedItem) selectedItem.classList.remove('selected');
+      selectedItem = el;
+      if (selectedItem) selectedItem.classList.add('selected');
+    }
+
+    function makeDraggable(el) {
+      let startX, startY, origX, origY, dragging = false;
+
+      el.addEventListener('mousedown', (e) => {
+        if (currentTool !== 'pointer') return;
+        if (el.classList.contains('text-item') && el.isContentEditable) return;
+        e.stopPropagation();
+        selectItem(el);
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        origX = parseInt(el.style.left || 0, 10);
+        origY = parseInt(el.style.top || 0, 10);
+
+        function onMove(ev) {
+          if (!dragging) return;
+          el.style.left = (origX + ev.clientX - startX) + 'px';
+          el.style.top = (origY + ev.clientY - startY) + 'px';
+        }
+        function onUp() {
+          dragging = false;
+          window.removeEventListener('mousemove', onMove);
+          window.removeEventListener('mouseup', onUp);
+        }
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+      });
+
+      if (el.classList.contains('text-item')) {
+        el.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          el.contentEditable = 'true';
+          el.focus();
+        });
+        el.addEventListener('blur', () => {
+          el.contentEditable = 'false';
+        });
+      }
+    }
+
+    page.addEventListener('mousedown', (e) => {
+      if (e.target !== page && e.target !== marginBox) return;
+      if (currentTool === 'pointer') {
+        selectItem(null);
+        return;
+      }
+
+      const rect = page.getBoundingClientRect();
+      const x = Math.round(e.clientX - rect.left);
+      const y = Math.round(e.clientY - rect.top);
+      const stroke = document.getElementById('strokeColor').value;
+      const fill = document.getElementById('fillColor').value;
+
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.style.left = x + 'px';
+      el.style.top = y + 'px';
+
+      if (currentTool === 'text') {
+        el.classList.add('text-item');
+        el.textContent = 'मजकूर येथे लिहा';
+        el.style.color = stroke;
+        el.style.fontFamily = document.getElementById('fontFamily').value;
+        el.style.fontSize = document.getElementById('fontSize').value + 'px';
+      } else if (currentTool === 'rect') {
+        el.classList.add('rect-item');
+        el.style.border = `2px solid ${stroke}`;
+        el.style.background = fill;
+      } else if (currentTool === 'ellipse') {
+        el.classList.add('ellipse-item');
+        el.style.border = `2px solid ${stroke}`;
+        el.style.background = fill;
+      } else if (currentTool === 'line') {
+        el.classList.add('line-item');
+        el.style.background = stroke;
+      }
+
+      page.appendChild(el);
+      makeDraggable(el);
+      selectItem(el);
+
+      // Switch back to pointer after creating
+      document.querySelector('.tool-btn[data-tool="pointer"]').click();
+    });
+
+    function applyFormat() {
+      if (!selectedItem) return;
+      const stroke = document.getElementById('strokeColor').value;
+      const fill = document.getElementById('fillColor').value;
+      const font = document.getElementById('fontFamily').value;
+      const size = document.getElementById('fontSize').value + 'px';
+
+      if (selectedItem.classList.contains('text-item')) {
+        selectedItem.style.color = stroke;
+        selectedItem.style.fontFamily = font;
+        selectedItem.style.fontSize = size;
+      } else if (selectedItem.classList.contains('line-item')) {
+        selectedItem.style.background = stroke;
+      } else {
+        selectedItem.style.borderColor = stroke;
+        selectedItem.style.background = fill;
+      }
+    }
+
+    function toggleBold() {
+      if (!selectedItem || !selectedItem.classList.contains('text-item')) return;
+      selectedItem.style.fontWeight = selectedItem.style.fontWeight === 'bold' ? 'normal' : 'bold';
+    }
+
+    function toggleItalic() {
+      if (!selectedItem || !selectedItem.classList.contains('text-item')) return;
+      selectedItem.style.fontStyle = selectedItem.style.fontStyle === 'italic' ? 'normal' : 'italic';
+    }
+
+    function deleteSelected() {
+      if (selectedItem) {
+        selectedItem.remove();
+        selectedItem = null;
+      }
+    }
+
+    function clearPage() {
+      page.querySelectorAll('.item').forEach(n => n.remove());
+      selectedItem = null;
+    }
+
+    function openDocSetup() {
+      document.getElementById('docModal').style.display = 'flex';
+    }
+    function closeDocSetup() {
+      document.getElementById('docModal').style.display = 'none';
+    }
+    function presetSize() {
+      const val = document.getElementById('pageSizeSelect').value;
+      if (val === 'a4') {
+        document.getElementById('docWidth').value = 595;
+        document.getElementById('docHeight').value = 842;
+      } else {
+        document.getElementById('docWidth').value = 612;
+        document.getElementById('docHeight').value = 792;
+      }
+    }
+    function applyDocSetup() {
+      const w = parseInt(document.getElementById('docWidth').value, 10) || 595;
+      const h = parseInt(document.getElementById('docHeight').value, 10) || 842;
+      const m = parseInt(document.getElementById('docMargin').value, 10) || 0;
+      page.style.width = w + 'px';
+      page.style.height = h + 'px';
+      updateMargins(m);
+      closeDocSetup();
+    }
+  </script>
+</body>
+</html>
