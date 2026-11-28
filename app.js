@@ -22,11 +22,15 @@ const state = {
   vGuides: [],
   autoflow: false,
   isMaster: false,
+  activeMasterSide: 'L', // 'L' किंवा 'R'
   currentPage: 0,
   pages: [[]],
-  changeFolders: [], // उदा. [{ id, name: 'File 1', pages: [...] }, { id, name: 'File 2', pages: [...] }]
+  pageMasterConfig: [{ L: false, R: false }], // प्रत्येक पानासाठी स्वतंत्र L आणि R ON/OFF स्थिती
+  changeFolders: [],
   activeFolderIndex: -1,
   masterItems: [],
+  masterItemsL: [],
+  masterItemsR: [],
   layers: [{ name: 'Default', visible: true, locked: false }],
   activeLayer: 'Default',
   colors: ['#000000', '#ffffff', '#ff0000', '#008000', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#808080', '#c0c0c0', '#800000', '#000080'],
@@ -55,9 +59,12 @@ try {
 
 // वेबसाइट उघडल्यावर नेहमी कोरे पांढरे पान दिसेल; changes.all मधील फोल्डर्स खाली शेजारी येतील
 state.pages = [[]];
+state.pageMasterConfig = [{ L: false, R: false }];
 state.currentPage = 0;
 state.isMaster = false;
 state.activeFolderIndex = -1;
+if (!Array.isArray(state.masterItemsL)) state.masterItemsL = Array.isArray(state.masterItems) ? [...state.masterItems] : [];
+if (!Array.isArray(state.masterItemsR)) state.masterItemsR = [];
 
 let undoStack = [];
 let redoStack = [];
@@ -76,6 +83,28 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
+function ensurePageMasterConfig(pageIdx) {
+  if (!Array.isArray(state.pageMasterConfig)) state.pageMasterConfig = [];
+  while (state.pageMasterConfig.length <= pageIdx) {
+    state.pageMasterConfig.push({ L: false, R: false });
+  }
+  if (!state.pageMasterConfig[pageIdx]) {
+    state.pageMasterConfig[pageIdx] = { L: false, R: false };
+  }
+  return state.pageMasterConfig[pageIdx];
+}
+
+function togglePageMaster(side) {
+  if (state.isMaster) {
+    alert('आधी खालील पान नंबर (उदा. 1) वर टच करा, मग त्या पानासाठी L किंवा R ON/OFF करा.');
+    return;
+  }
+  const cfg = ensurePageMasterConfig(state.currentPage);
+  cfg[side] = !cfg[side];
+  persistLocal();
+  renderPage();
+}
+
 /* =========================================================
    changes/changes.all फोल्डर्स बंडल, Export, Load व Clear Cache
    ========================================================= */
@@ -87,7 +116,10 @@ async function loadRemoteChangesAll() {
     const data = JSON.parse(text || '{}');
     if (Array.isArray(data.changeFolders)) {
       state.changeFolders = data.changeFolders;
+      if (Array.isArray(data.masterItemsL)) state.masterItemsL = data.masterItemsL;
+      if (Array.isArray(data.masterItemsR)) state.masterItemsR = data.masterItemsR;
       state.pages = [[]];
+      state.pageMasterConfig = [{ L: false, R: false }];
       state.currentPage = 0;
       state.activeFolderIndex = -1;
       persistLocal();
@@ -97,18 +129,29 @@ async function loadRemoteChangesAll() {
 }
 
 function saveBundleToFolders() {
-  const nonEmptyPages = state.pages.filter(p => Array.isArray(p) && p.length > 0);
+  const nonEmptyPages = [];
+  const nonEmptyMasterCfg = [];
+  state.pages.forEach((p, idx) => {
+    if (Array.isArray(p) && p.length > 0) {
+      nonEmptyPages.push(p);
+      nonEmptyMasterCfg.push(ensurePageMasterConfig(idx));
+    }
+  });
   const pagesToStore = nonEmptyPages.length ? nonEmptyPages : [[]];
+  const cfgToStore = nonEmptyMasterCfg.length ? nonEmptyMasterCfg : [ensurePageMasterConfig(0)];
+
   const nextIdx = state.changeFolders.length + 1;
   const folderObj = {
     id: 'folder_' + Date.now() + '_' + nextIdx,
     name: `File ${nextIdx}`,
     pageCount: pagesToStore.length,
     updatedAt: Date.now(),
-    pages: JSON.parse(JSON.stringify(pagesToStore))
+    pages: JSON.parse(JSON.stringify(pagesToStore)),
+    pageMasterConfig: JSON.parse(JSON.stringify(cfgToStore))
   };
   state.changeFolders.push(folderObj);
   state.pages = [[]];
+  state.pageMasterConfig = [{ L: false, R: false }];
   state.currentPage = 0;
   state.activeFolderIndex = -1;
   selectedIds = [];
@@ -123,9 +166,11 @@ function exportChangesAll() {
     saveBundleToFolders();
   }
   const payload = {
-    version: 2,
+    version: 3,
     fileName: 'changes.all',
     updatedAt: Date.now(),
+    masterItemsL: state.masterItemsL,
+    masterItemsR: state.masterItemsR,
     changeFolders: state.changeFolders
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -149,7 +194,10 @@ function loadChangesAllFromFile(e) {
       const data = JSON.parse(r.result || '{}');
       if (Array.isArray(data.changeFolders)) {
         state.changeFolders = data.changeFolders;
+        if (Array.isArray(data.masterItemsL)) state.masterItemsL = data.masterItemsL;
+        if (Array.isArray(data.masterItemsR)) state.masterItemsR = data.masterItemsR;
         state.pages = [[]];
+        state.pageMasterConfig = [{ L: false, R: false }];
         state.currentPage = 0;
         state.activeFolderIndex = -1;
         persistLocal();
@@ -172,6 +220,9 @@ function openChangeFolder(folderIdx) {
   state.isMaster = false;
   state.activeFolderIndex = folderIdx;
   state.pages = JSON.parse(JSON.stringify(folder.pages));
+  state.pageMasterConfig = Array.isArray(folder.pageMasterConfig)
+    ? JSON.parse(JSON.stringify(folder.pageMasterConfig))
+    : state.pages.map(() => ({ L: false, R: false }));
   state.currentPage = 0;
   selectedIds = [];
   selectedEl = null;
@@ -182,7 +233,10 @@ function clearSavedCache() {
   if (!confirm('जुना Saved Cache साफ करायचा का?')) return;
   try { localStorage.removeItem(STORAGE_KEY); } catch {}
   state.pages = [[]];
+  state.pageMasterConfig = [{ L: false, R: false }];
   state.masterItems = [];
+  state.masterItemsL = [];
+  state.masterItemsR = [];
   state.changeFolders = [];
   state.currentPage = 0;
   state.activeFolderIndex = -1;
@@ -369,11 +423,22 @@ const DECORATIVE_BORDERS = [
 ];
 
 function syncMasterButtons() {
-  const active = !!state.isMaster;
   const lBtn = document.getElementById('btnMasterL');
   const rBtn = document.getElementById('btnMasterR');
-  if (lBtn) lBtn.classList.toggle('active', active);
-  if (rBtn) rBtn.classList.toggle('active', active);
+  if (lBtn) lBtn.classList.toggle('active', !!state.isMaster && state.activeMasterSide === 'L');
+  if (rBtn) rBtn.classList.toggle('active', !!state.isMaster && state.activeMasterSide === 'R');
+
+  const cfg = ensurePageMasterConfig(state.currentPage);
+  const tL = document.getElementById('btnToggleMasterL');
+  const tR = document.getElementById('btnToggleMasterR');
+  if (tL) {
+    tL.classList.toggle('on', !state.isMaster && !!cfg.L);
+    tL.textContent = cfg.L ? 'L: ON' : 'L: OFF';
+  }
+  if (tR) {
+    tR.classList.toggle('on', !state.isMaster && !!cfg.R);
+    tR.textContent = cfg.R ? 'R: ON' : 'R: OFF';
+  }
 }
 
 function switchActiveTool(toolName) {
@@ -570,26 +635,47 @@ function snapCoord(val, targets) {
 }
 
 function pushUndo() {
-  undoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
+  undoStack.push(JSON.stringify({
+    pages: state.pages,
+    masterItemsL: state.masterItemsL,
+    masterItemsR: state.masterItemsR
+  }));
   if (undoStack.length > 40) undoStack.shift();
   redoStack = [];
 }
 function undoAction() {
   if (!undoStack.length) return;
-  redoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
+  redoStack.push(JSON.stringify({
+    pages: state.pages,
+    masterItemsL: state.masterItemsL,
+    masterItemsR: state.masterItemsR
+  }));
   const prev = JSON.parse(undoStack.pop());
-  state.pages = prev.pages; state.masterItems = prev.masterItems;
+  state.pages = prev.pages;
+  state.masterItemsL = prev.masterItemsL || [];
+  state.masterItemsR = prev.masterItemsR || [];
   selectedIds = []; selectedEl = null; renderPage();
 }
 function redoAction() {
   if (!redoStack.length) return;
-  undoStack.push(JSON.stringify({ pages: state.pages, masterItems: state.masterItems }));
+  undoStack.push(JSON.stringify({
+    pages: state.pages,
+    masterItemsL: state.masterItemsL,
+    masterItemsR: state.masterItemsR
+  }));
   const next = JSON.parse(redoStack.pop());
-  state.pages = next.pages; state.masterItems = next.masterItems;
+  state.pages = next.pages;
+  state.masterItemsL = next.masterItemsL || [];
+  state.masterItemsR = next.masterItemsR || [];
   selectedIds = []; selectedEl = null; renderPage();
 }
 
-function getActiveItems() { return state.isMaster ? state.masterItems : state.pages[state.currentPage]; }
+function getActiveItems() {
+  if (state.isMaster) {
+    return state.activeMasterSide === 'R' ? state.masterItemsR : state.masterItemsL;
+  }
+  return state.pages[state.currentPage];
+}
 
 function makePolygonClip(sides = 6, inset = 0) {
   const pts = [], total = sides * 2;
@@ -905,7 +991,7 @@ function getEffectivePageBox() {
 
 function fitUnlockedItemsToCurrentPageMargin() {
   const box = getEffectivePageBox();
-  const allLists = [...state.pages, state.masterItems];
+  const allLists = [...state.pages, state.masterItemsL, state.masterItemsR];
   allLists.forEach(list => {
     if (!Array.isArray(list)) return;
     list.forEach(it => {
@@ -1002,6 +1088,9 @@ function renderPage() {
   state.vGuides.forEach(xPos => { const vg = document.createElement('div'); vg.className = 'ruler-guide-v'; vg.style.left = xPos + 'px'; page.appendChild(vg); });
 
   masterBanner.style.display = state.isMaster ? 'block' : 'none';
+  if (state.isMaster) {
+    masterBanner.textContent = state.activeMasterSide === 'R' ? 'MASTER PAGE — R (Right)' : 'MASTER PAGE — L (Left)';
+  }
   pageNumBadge.textContent = '';
   pageNumBadge.style.display = 'none';
 
@@ -1011,11 +1100,21 @@ function renderPage() {
   const visibleLayers = new Set(state.layers.filter(l => l.visible).map(l => l.name));
   const lockedLayers = new Set(state.layers.filter(l => l.locked).map(l => l.name));
 
+  // सध्याच्या पानावर L किंवा R मास्टर ON असल्यास ते घटक दाखवणे
   if (!state.isMaster) {
-    state.masterItems.forEach(item => {
-      if (!visibleLayers.has(item.layer || 'Default')) return;
-      page.appendChild(createDomItem(item, true, false));
-    });
+    const cfg = ensurePageMasterConfig(state.currentPage);
+    if (cfg.L && Array.isArray(state.masterItemsL)) {
+      state.masterItemsL.forEach(item => {
+        if (!visibleLayers.has(item.layer || 'Default')) return;
+        page.appendChild(createDomItem(item, true, false));
+      });
+    }
+    if (cfg.R && Array.isArray(state.masterItemsR)) {
+      state.masterItemsR.forEach(item => {
+        if (!visibleLayers.has(item.layer || 'Default')) return;
+        page.appendChild(createDomItem(item, true, false));
+      });
+    }
   }
 
   getActiveItems().forEach(item => {
@@ -1042,7 +1141,7 @@ function renderPage() {
 
   const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
   document.getElementById('statusBar').textContent =
-    `${state.isMaster ? 'Master Page' : 'Page ' + formatPageNumber(state.currentPage + 1) + ' of ' + state.pages.length} | ${zoomPct}%`;
+    `${state.isMaster ? 'Master Page (' + state.activeMasterSide + ')' : 'Page ' + formatPageNumber(state.currentPage + 1) + ' of ' + state.pages.length} | ${zoomPct}%`;
 
   renderPageTabs();
   renderDock();
@@ -1268,7 +1367,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
   if (transforms.length) el.style.transform = transforms.join(' ');
   el.style.zIndex = item.z || 3;
 
-  if (isMasterGhost) { el.style.pointerEvents = 'none'; el.style.opacity = '0.88'; }
+  if (isMasterGhost) { el.style.pointerEvents = 'none'; el.style.opacity = '0.92'; }
 
   if (item.type === 'image') {
     el.src = item.src;
@@ -1757,14 +1856,23 @@ function toggleSnap() { state.snapToGuides = !state.snapToGuides; document.getEl
 
 function newPublication() {
   if (confirm('नवीन Publication तयार करायचे का?')) {
-    state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; state.activeFolderIndex = -1; selectedIds = [];
+    state.pages = [[]]; state.pageMasterConfig = [{ L: false, R: false }];
+    state.masterItemsL = []; state.masterItemsR = [];
+    state.currentPage = 0; state.isMaster = false; state.activeFolderIndex = -1; selectedIds = [];
     openDocSetup();
   }
 }
-function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; renderPage(); }
+function addPage() {
+  state.pages.push([]);
+  state.pageMasterConfig.push({ L: false, R: false });
+  state.currentPage = state.pages.length - 1;
+  state.isMaster = false;
+  renderPage();
+}
 function removeCurrentPage() {
   if (state.isMaster || state.pages.length <= 1) return;
   state.pages.splice(state.currentPage, 1);
+  state.pageMasterConfig.splice(state.currentPage, 1);
   state.currentPage = Math.max(0, state.currentPage - 1);
   renderPage();
 }
@@ -1774,8 +1882,16 @@ function goToPagePrompt() {
   const p = +prompt(`Go to Page (1 to ${state.pages.length}):`, state.currentPage + 1);
   if (p >= 1 && p <= state.pages.length) { state.isMaster = false; state.currentPage = p - 1; renderPage(); }
 }
-function switchToMaster() {
-  state.isMaster = !state.isMaster;
+function switchToMaster(side) {
+  const targetSide = side || state.activeMasterSide || 'L';
+  if (state.isMaster && state.activeMasterSide === targetSide) {
+    state.isMaster = false;
+  } else {
+    state.isMaster = true;
+    state.activeMasterSide = targetSide;
+  }
+  selectedIds = [];
+  selectedEl = null;
   syncMasterButtons();
   renderPage();
 }
@@ -1924,6 +2040,8 @@ function openSortPagesModal() {
       if (dragFrom !== null && dragFrom !== dragTo) {
         const moved = state.pages.splice(dragFrom, 1)[0];
         state.pages.splice(dragTo, 0, moved);
+        const movedCfg = state.pageMasterConfig.splice(dragFrom, 1)[0];
+        state.pageMasterConfig.splice(dragTo, 0, movedCfg);
         openSortPagesModal();
       }
     };
@@ -2092,10 +2210,10 @@ function runPasteMult() {
 }
 
 function openInsertPagesModal() {
-  showModal(`<h3>Insert Pages</h3><div class="modal-row"><span>Pages:</span><input id="insN" type="number" min="1" max="30" value="1" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const n=+document.getElementById('insN').value||1;for(let i=0;i<n;i++)state.pages.push([]);closeModal();renderPage();">Insert</button></div>`);
+  showModal(`<h3>Insert Pages</h3><div class="modal-row"><span>Pages:</span><input id="insN" type="number" min="1" max="30" value="1" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const n=+document.getElementById('insN').value||1;for(let i=0;i<n;i++){state.pages.push([]);state.pageMasterConfig.push({L:false,R:false});}closeModal();renderPage();">Insert</button></div>`);
 }
 function openRemovePagesModal() {
-  showModal(`<h3>Remove Pages</h3><div class="modal-row"><span>From:</span><input id="rmF" type="number" value="1" style="width:55px"><span>Through:</span><input id="rmT" type="number" value="1" style="width:55px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const f=Math.max(1,+document.getElementById('rmF').value),t=Math.min(state.pages.length,+document.getElementById('rmT').value);if(state.pages.length-(t-f+1)>=1){state.pages.splice(f-1,t-f+1);state.currentPage=0;}closeModal();renderPage();">OK</button></div>`);
+  showModal(`<h3>Remove Pages</h3><div class="modal-row"><span>From:</span><input id="rmF" type="number" value="1" style="width:55px"><span>Through:</span><input id="rmT" type="number" value="1" style="width:55px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const f=Math.max(1,+document.getElementById('rmF').value),t=Math.min(state.pages.length,+document.getElementById('rmT').value);if(state.pages.length-(t-f+1)>=1){state.pages.splice(f-1,t-f+1);state.pageMasterConfig.splice(f-1,t-f+1);state.currentPage=0;}closeModal();renderPage();">OK</button></div>`);
 }
 function openAlignObjectsModal() {
   showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.x=state.marginInside;});closeModal();renderPage();">Align Left</button><button onclick="centerSelectedOnPage();closeModal();">Center on Page</button><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.y=state.marginTop;});closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
@@ -2171,7 +2289,10 @@ function loadJSON(e) {
 }
 function revertPublication() { Object.assign(state, JSON.parse(savedSnapshot)); renderPage(); }
 function closePublication() {
-  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) { state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.activeFolderIndex = -1; selectedIds = []; renderPage(); }
+  if (confirm('Publication बंद करून नवीन पेज उघडायचे का?')) {
+    state.pages = [[]]; state.pageMasterConfig = [{ L: false, R: false }];
+    state.currentPage = 0; state.activeFolderIndex = -1; selectedIds = []; renderPage();
+  }
 }
 
 /* Floating Palettes */
@@ -2281,8 +2402,8 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
   else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
   else if (ctrl && !e.shiftKey && k === 'x') { e.preventDefault(); cutItem(); }
-  else if (ctrl && !e.shiftKey && k === 'c') { e.preventDefault(); copyItem(); }
-  else if (ctrl && !e.shiftKey && k === 'v') { e.preventDefault(); pasteItem(); }
+  else if (ctrl && !e.shiftKey && k === 'c') { copyItem(); }
+  else if (ctrl && !e.shiftKey && k === 'v') { pasteItem(); }
   else if (ctrl && !e.shiftKey && k === 'a') { e.preventDefault(); selectAllItems(); }
   else if (ctrl && e.shiftKey && k === 'a') { e.preventDefault(); deselectAllItems(); }
   else if (ctrl && !e.shiftKey && k === 'e') { e.preventDefault(); toggleStoryView(); }
@@ -2297,7 +2418,7 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && e.shiftKey && k === 'g') { e.preventDefault(); ungroupSelected(); }
   else if (ctrl && !e.shiftKey && k === 'l') { e.preventDefault(); toggleLock(); }
   else if (ctrl && !e.shiftKey && k === '8') { e.preventDefault(); openFloatingDock('layers'); }
-  else if (ctrl && e.shiftKey && k === '8') { e.preventDefault(); switchToMaster(); }
+  else if (ctrl && e.shiftKey && k === '8') { e.preventDefault(); switchToMaster('L'); }
   else if (ctrl && !e.shiftKey && k === 'j') { e.preventDefault(); openFloatingDock('colors'); }
   else if (ctrl && !e.shiftKey && k === 'f') { e.preventDefault(); openFindChangeModal(); }
   else if (e.key === 'Delete') { deleteSelected(); }
