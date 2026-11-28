@@ -60,11 +60,38 @@ let selectedEl = null;
 let activeDockTab = 'colors';
 let allPalettesHidden = false;
 let storyMode = false;
+let multiSelectTouch = false;
 
 const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
+
+/* Tap-to-Open Dropdowns for Mobile/Touch */
+function toggleMenuDropdown(e, btn) {
+  e.stopPropagation();
+  const group = btn.parentElement;
+  const wasOpen = group.classList.contains('open');
+  document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+  if (!wasOpen) group.classList.add('open');
+}
+document.addEventListener('click', () => {
+  document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
+  hideContextMenu();
+});
+
+function toggleMultiSelectMode() {
+  multiSelectTouch = !multiSelectTouch;
+  document.getElementById('btnMultiTouch').classList.toggle('active-mode', multiSelectTouch);
+}
+
+function editSelectedTextNow() {
+  if (!selectedEl) return;
+  const isTextOrFrame = selectedEl.item.type === 'text' || selectedEl.item.type.endsWith('Frame') || selectedEl.item.isFrame;
+  if (!isTextOrFrame) return;
+  selectedEl.el.contentEditable = 'true';
+  selectedEl.el.focus();
+}
 
 function persistLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
@@ -131,7 +158,7 @@ function drawPrecisionRulers() {
   }
 }
 
-/* Draggable Zero Point (+) & Click to Reset */
+/* Draggable Zero Point (+) */
 (function initZeroPointDrag() {
   const zc = document.getElementById('zeroCorner');
   let moved = false;
@@ -182,9 +209,10 @@ window.addEventListener('resize', drawPrecisionRulers);
   });
 })();
 
-/* Drag Ruler Guides */
-document.getElementById('topRulerCanvas').addEventListener('pointerdown', () => {
+/* Drag Ruler Guides (Touch + Mouse) */
+document.getElementById('topRulerCanvas').addEventListener('pointerdown', (e) => {
   if (state.lockGuides) return;
+  e.preventDefault();
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   function drop(ev) {
@@ -195,8 +223,9 @@ document.getElementById('topRulerCanvas').addEventListener('pointerdown', () => 
   window.addEventListener('pointerup', drop);
 });
 
-document.getElementById('leftRulerCanvas').addEventListener('pointerdown', () => {
+document.getElementById('leftRulerCanvas').addEventListener('pointerdown', (e) => {
   if (state.lockGuides) return;
+  e.preventDefault();
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   function drop(ev) {
@@ -245,15 +274,17 @@ function makePolygonClip(sides = 6, inset = 0) {
   return `polygon(${pts.join(', ')})`;
 }
 
-/* Context Menu (Right-Click + Mobile Long Press) */
+/* Context Menu (Right-Click + Mobile Long-Press) */
 function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
-document.addEventListener('click', hideContextMenu);
-page.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
+function showContextMenuAt(x, y) {
   const cm = document.getElementById('contextMenu');
   cm.style.display = 'flex';
-  cm.style.left = Math.min(window.innerWidth - 200, e.clientX) + 'px';
-  cm.style.top = Math.min(window.innerHeight - 240, e.clientY) + 'px';
+  cm.style.left = Math.min(window.innerWidth - 200, Math.max(8, x)) + 'px';
+  cm.style.top = Math.min(window.innerHeight - 250, Math.max(8, y)) + 'px';
+}
+page.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  showContextMenuAt(e.clientX, e.clientY);
 });
 
 function selectProxyDot(el) {
@@ -326,6 +357,8 @@ function renderPage() {
     page.appendChild(dom);
   });
 
+  updateSelectionVisuals();
+
   const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
   document.getElementById('statusBar').textContent =
     `${state.isMaster ? 'Master Page' : 'Page ' + formatPageNumber(state.currentPage + 1) + ' of ' + state.pages.length} | ${zoomPct}%`;
@@ -356,7 +389,7 @@ function updateSelectionVisuals() {
       if (dom.scrollHeight > dom.clientHeight + 2) {
         ws2.classList.add('overflow');
         ws2.textContent = '▼';
-        ws2.title = 'Text Overflow — Click to Thread into Next Column/Block';
+        ws2.title = 'Text Overflow — Click to Thread';
         ws2.onclick = (e) => { e.stopPropagation(); threadNextTextBlock(item); };
       }
       dom.appendChild(ws2);
@@ -380,13 +413,15 @@ function threadNextTextBlock(sourceItem) {
   };
   getActiveItems().push(nextObj);
   selectedIds = [nextObj.id];
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
+/* Finger-Friendly 8-Handle Resize (Works seamlessly on Touch & Mouse) */
 function attach8HandleResize(handle, el, item) {
   handle.addEventListener('pointerdown', (e) => {
     if (!item || item.locked) return;
     e.stopPropagation();
+    e.preventDefault();
     pushUndo();
     const dir = handle.dataset.dir;
     const sx = e.clientX, sy = e.clientY;
@@ -396,12 +431,13 @@ function attach8HandleResize(handle, el, item) {
     const origH = item.h || el.offsetHeight;
 
     function onMove(ev) {
+      ev.preventDefault();
       const dx = Math.round((ev.clientX - sx) / zoom);
       const dy = Math.round((ev.clientY - sy) / zoom);
-      if (dir.includes('e')) item.w = Math.max(16, origW + dx);
-      if (dir.includes('s')) item.h = Math.max(10, origH + dy);
-      if (dir.includes('w')) { item.w = Math.max(16, origW - dx); item.x = origX + dx; }
-      if (dir.includes('n')) { item.h = Math.max(10, origH - dy); item.y = origY + dy; }
+      if (dir.includes('e')) item.w = Math.max(24, origW + dx);
+      if (dir.includes('s')) item.h = Math.max(16, origH + dy);
+      if (dir.includes('w')) { item.w = Math.max(24, origW - dx); item.x = origX + dx; }
+      if (dir.includes('n')) { item.h = Math.max(16, origH - dy); item.y = origY + dy; }
       el.style.left = item.x + 'px'; el.style.top = item.y + 'px';
       el.style.width = item.w + 'px'; el.style.height = item.h + 'px';
       document.getElementById('objX').value = item.x;
@@ -415,7 +451,7 @@ function attach8HandleResize(handle, el, item) {
       persistLocal();
       updateSelectionVisuals();
     }
-    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
   });
 }
@@ -497,13 +533,11 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
   if (!isMasterGhost) {
     if (item.type === 'text' || isFrame) {
-      el.addEventListener('click', (e) => {
-        if (isLocked) return;
-        if (currentTool === 'text') { e.stopPropagation(); el.contentEditable = 'true'; el.focus(); }
-      });
       el.addEventListener('dblclick', (e) => {
         if (isLocked) return;
-        e.stopPropagation(); el.contentEditable = 'true'; el.focus();
+        e.stopPropagation();
+        el.contentEditable = 'true';
+        el.focus();
       });
       el.addEventListener('input', () => { item.text = el.textContent; persistLocal(); });
       el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; persistLocal(); updateSelectionVisuals(); });
@@ -511,11 +545,16 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
     el.addEventListener('pointerdown', (e) => {
       if (el.isContentEditable) return;
-      if (currentTool === 'text' && (item.type === 'text' || isFrame)) return;
-      if (currentTool !== 'pointer' && currentTool !== 'rotate' && currentTool !== 'crop') return;
+      if (e.target.classList && e.target.classList.contains('sel-handle')) return;
       e.stopPropagation();
 
-      if (e.shiftKey) {
+      // Long-Press opens Touch Context Menu
+      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
+      const cancelLp = () => clearTimeout(lpTimer);
+      window.addEventListener('pointermove', cancelLp, { once: true });
+      window.addEventListener('pointerup', cancelLp, { once: true });
+
+      if (e.shiftKey || multiSelectTouch) {
         selectedIds = selectedIds.includes(item.id) ? selectedIds.filter(id => id !== item.id) : [...selectedIds, item.id];
       } else if (item.groupId) {
         selectedIds = getActiveItems().filter(i => i.groupId === item.groupId).map(i => i.id);
@@ -546,6 +585,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       const ySnaps = [state.marginTop, page.offsetHeight - state.marginBottom, ...state.hGuides];
 
       function onMove(ev) {
+        if (Math.abs(ev.clientX - sx) > 5 || Math.abs(ev.clientY - sy) > 5) clearTimeout(lpTimer);
         if (currentTool === 'rotate') {
           item.rotate = Math.round(origRot + (ev.clientX - sx));
           el.style.transform = `rotate(${item.rotate}deg)`;
@@ -568,11 +608,12 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         }
       }
       function onUp() {
+        clearTimeout(lpTimer);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         persistLocal();
       }
-      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointermove', onMove, { passive: false });
       window.addEventListener('pointerup', onUp);
     });
   }
@@ -607,7 +648,7 @@ page.addEventListener('pointerdown', (e) => {
     type: currentTool,
     x, y,
     w: currentTool === 'cline' ? 200 : currentTool === 'text' ? 220 : undefined,
-    h: currentTool === 'cline' ? 2 : undefined,
+    h: currentTool === 'cline' ? 3 : currentTool === 'text' ? 48 : undefined,
     z: getActiveItems().length + 3,
     layer: state.activeLayer,
     stroke: state.activeStroke,
@@ -627,7 +668,6 @@ page.addEventListener('pointerdown', (e) => {
   getActiveItems().push(newItem);
   selectedIds = [newItem.id];
   renderPage();
-  updateSelectionVisuals();
 
   if (currentTool === 'text') {
     const dom = page.querySelector(`.item[data-id="${newItem.id}"]`);
@@ -657,7 +697,7 @@ function applyFormat() {
     it.rotate = parseInt(document.getElementById('rotateDeg').value, 10) || 0;
     it.skew = parseInt(document.getElementById('skewDeg').value, 10) || 0;
   });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyParaProps() {
@@ -671,7 +711,7 @@ function applyParaProps() {
     it.spaceBefore = +document.getElementById('pSpaceBefore').value || 0;
     it.spaceAfter = +document.getElementById('pSpaceAfter').value || 0;
   });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyTracking() {
@@ -679,7 +719,7 @@ function applyTracking() {
   pushUndo();
   const tr = parseFloat(document.getElementById('trackPreset').value) || 0;
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.tracking = tr; });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyPos() {
@@ -687,7 +727,7 @@ function applyPos() {
   pushUndo();
   selectedEl.item.x = parseInt(document.getElementById('objX').value, 10) || 0;
   selectedEl.item.y = parseInt(document.getElementById('objY').value, 10) || 0;
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyDimensions() {
@@ -697,21 +737,21 @@ function applyDimensions() {
   const hVal = parseInt(document.getElementById('objH').value, 10);
   if (wVal > 0) selectedEl.item.w = wVal;
   if (hVal > 0) selectedEl.item.h = hVal;
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function toggleProp(prop) {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it[prop] = !it[prop]; });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 function toggleFlip(prop) { toggleProp(prop); }
 function setAlign(al) {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.align = al; });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function resetTypeStyle() {
@@ -722,7 +762,7 @@ function resetTypeStyle() {
       Object.assign(it, { bold: false, italic: false, underline: false, strike: false, reverse: false, allcaps: false, smallcaps: false, superscript: false, subscript: false });
     }
   });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyParagraphStyle(name) {
@@ -730,14 +770,14 @@ function applyParagraphStyle(name) {
   if (!st || !selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) Object.assign(it, st); });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyList(mode) {
   if (!selectedEl || !selectedEl.item.text) return;
   pushUndo();
   selectedEl.item.text = selectedEl.item.text.split('\n').map((line, i) => mode === 'bullet' ? `• ${line}` : `${i + 1}. ${line}`).join('\n');
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function applyDropCap() {
@@ -745,7 +785,7 @@ function applyDropCap() {
   pushUndo();
   selectedEl.item.size = (selectedEl.item.size || 12) + 8;
   selectedEl.item.bold = true;
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function insertAutoPageNumMarker() {
@@ -763,7 +803,7 @@ function convertFrameGraphic() {
   if (!selectedEl) return;
   pushUndo();
   selectedEl.item.isFrame = !selectedEl.item.isFrame;
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function balanceColumns() {
@@ -803,39 +843,39 @@ function arrangeItem(dir) {
     else if (dir === 'forward') it.z = (it.z || 3) + 1;
     else if (dir === 'backward') it.z = Math.max(2, (it.z || 3) - 1);
   });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
-function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); updateSelectionVisuals(); }
-function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); updateSelectionVisuals(); }
-function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.rotate = 0; it.skew = 0; it.flipH = false; it.flipV = false; } }); renderPage(); updateSelectionVisuals(); }
+function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); }
+function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); }
+function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.rotate = 0; it.skew = 0; it.flipH = false; it.flipV = false; } }); renderPage(); }
 
 function maskSelected() {
-  if (selectedIds.length < 2) return alert('Shift दाबून किमान २ ऑब्जेक्ट्स निवडा.');
+  if (selectedIds.length < 2) return alert('+ Multi दाबून किमान २ ऑब्जेक्ट्स निवडा.');
   pushUndo();
   const gid = 'mask_' + Date.now();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.groupId = gid; it.masked = true; } });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 function unmaskSelected() {
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.groupId = null; it.masked = false; } });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 function groupSelected() {
-  if (selectedIds.length < 2) return alert('Shift दाबून किमान २ ऑब्जेक्ट्स निवडा.');
+  if (selectedIds.length < 2) return alert('+ Multi दाबून किमान २ ऑब्जेक्ट्स निवडा.');
   pushUndo();
   const gid = 'grp_' + Date.now();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.groupId = gid; });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 function ungroupSelected() {
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.groupId = null; });
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 function attachToFrame() {
-  if (selectedIds.length < 2) return alert('Shift दाबून Frame आणि Content निवडा.');
+  if (selectedIds.length < 2) return alert('+ Multi दाबून Frame आणि Content निवडा.');
   pushUndo();
   const chosen = getActiveItems().filter(it => selectedIds.includes(it.id));
   const frameObj = chosen.find(it => it.type.endsWith('Frame') || it.isFrame) || chosen[0];
@@ -845,7 +885,7 @@ function attachToFrame() {
     contentObj.x = frameObj.x + 6; contentObj.y = frameObj.y + 6;
     contentObj.groupId = 'frame_' + frameObj.id; frameObj.groupId = 'frame_' + frameObj.id;
   }
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 function separateFrame() { ungroupSelected(); }
 
@@ -856,7 +896,7 @@ function pasteItem() {
   pushUndo();
   const c = JSON.parse(JSON.stringify(clipboardItem));
   c.id = Date.now() + Math.random(); c.x += 18; c.y += 18;
-  getActiveItems().push(c); selectedIds = [c.id]; renderPage(); updateSelectionVisuals();
+  getActiveItems().push(c); selectedIds = [c.id]; renderPage();
 }
 function selectAllItems() { selectedIds = getActiveItems().map(i => i.id); updateSelectionVisuals(); }
 function deselectAllItems() { selectedIds = []; selectedEl = null; updateSelectionVisuals(); }
@@ -877,14 +917,14 @@ function placeExternalFile(e) {
     reader.onload = () => {
       pushUndo();
       const obj = { id: Date.now() + Math.random(), type: 'image', src: reader.result, x: state.marginInside + 10, y: state.marginTop + 10, w: 180, h: 130, z: getActiveItems().length + 3, layer: state.activeLayer };
-      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage(); updateSelectionVisuals();
+      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage();
     };
     reader.readAsDataURL(file);
   } else {
     reader.onload = () => {
       pushUndo();
       const obj = { id: Date.now() + Math.random(), type: 'text', text: reader.result.slice(0, 3000), x: state.marginInside + 10, y: state.marginTop + 10, w: 380, z: getActiveItems().length + 3, layer: state.activeLayer };
-      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage(); updateSelectionVisuals();
+      getActiveItems().push(obj); selectedIds = [obj.id]; renderPage();
     };
     reader.readAsText(file);
   }
@@ -999,7 +1039,6 @@ function saveDocSetup() {
   closeModal(); renderPage();
 }
 
-/* Interactive Drag-and-Drop Sort Pages */
 function openSortPagesModal() {
   showModal(`
     <h3>Sort Pages (ओढून क्रम बदला)</h3>
@@ -1047,7 +1086,7 @@ function openParagraphRulesModal() {
     <h3>Paragraph Rules</h3>
     <div class="modal-row"><span>Rule Above (px):</span><input id="prTop" type="number" min="0" max="12" value="${selectedEl.item.ruleTop||0}" style="width:60px"></div>
     <div class="modal-row"><span>Rule Below (px):</span><input id="prBot" type="number" min="0" max="12" value="${selectedEl.item.ruleBottom||0}" style="width:60px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.ruleTop=+document.getElementById('prTop').value||0;selectedEl.item.ruleBottom=+document.getElementById('prBot').value||0;closeModal();renderPage();updateSelectionVisuals();">OK</button></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.ruleTop=+document.getElementById('prTop').value||0;selectedEl.item.ruleBottom=+document.getElementById('prBot').value||0;closeModal();renderPage();">OK</button></div>
   `);
 }
 
@@ -1059,7 +1098,7 @@ function openIndentsModal() {
       <span>Leader:</span>
       <select id="tabLeader"><option value="none">None</option><option value="....">....</option><option value="----">----</option><option value="____">____</option></select>
     </div>
-    <div class="tab-ruler-bar" id="tabRulerBar" title="रूलरवर क्लिक करून Tab Stop लावा">
+    <div class="tab-ruler-bar" id="tabRulerBar">
       ${state.tabStops.map(t => `<div class="tab-stop-pin" style="left:${t.pos}%">${t.type}</div>`).join('')}
     </div>
     <div class="modal-actions">
@@ -1077,16 +1116,12 @@ function openIndentsModal() {
 }
 
 function openHyphenationModal() {
-  showModal(`
-    <h3>Hyphenation</h3>
-    <div class="modal-row"><span>Hyphenation:</span><select><option>On (Manual plus algorithm)</option><option>Off</option></select></div>
-    <div class="modal-actions"><button onclick="closeModal()">OK</button></div>
-  `);
+  showModal(`<h3>Hyphenation</h3><div class="modal-row"><span>Hyphenation:</span><select><option>On (Manual plus algorithm)</option><option>Off</option></select></div><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
 }
 
 function openDefineColorsModal() {
   showModal(`
-    <h3>Define Colors (CMYK / RGB / Tint)</h3>
+    <h3>Define Colors</h3>
     <div class="modal-row"><span>Color Name:</span><input id="dcName" type="text" value="Spot Blue"></div>
     <div class="modal-row"><span>Pick Color:</span><input id="dcHex" type="color" value="#0055ff"></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const c=document.getElementById('dcHex').value;state.colors.push(c);applySwatch(c,'fill');closeModal();openFloatingDock('colors');">Save Color</button></div>
@@ -1102,16 +1137,12 @@ function openRunningHeadersModal() {
 }
 
 function openRecentModal() {
-  showModal(`
-    <h3>Recent Publications</h3>
-    ${state.recentFiles.map(f => `<div class="list-row"><span>${f}</span><button onclick="closeModal()">Open</button></div>`).join('')}
-    <div class="modal-actions"><button onclick="closeModal()">Close</button></div>
-  `);
+  showModal(`<h3>Recent Publications</h3>${state.recentFiles.map(f => `<div class="list-row"><span>${f}</span><button onclick="closeModal()">Open</button></div>`).join('')}<div class="modal-actions"><button onclick="closeModal()">Close</button></div>`);
 }
 
 function openDefineStylesModal() {
   showModal(`
-    <h3>Define Styles (Ctrl+3)</h3>
+    <h3>Define Styles</h3>
     ${Object.keys(state.styles).map(s => `<div class="list-row"><span>${s}</span><button onclick="applyParagraphStyle('${s}');closeModal();">Apply</button></div>`).join('')}
     <hr>
     <div class="modal-row"><span>New Style Name:</span><input id="nsName" type="text" placeholder="My Style"></div>
@@ -1127,9 +1158,7 @@ function openTOCModal() {
   showModal(`
     <h3>Create Table of Contents</h3>
     <div class="modal-row"><span>Title:</span><input id="tocTitle" type="text" value="Contents"></div>
-    <div class="modal-row"><span>Format:</span>
-      <select id="tocFmt"><option value="after">Page number after entry</option><option value="before">Page number before entry</option><option value="none">No page number</option></select>
-    </div>
+    <div class="modal-row"><span>Format:</span><select id="tocFmt"><option value="after">Page number after entry</option><option value="before">Page number before entry</option><option value="none">No page number</option></select></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runCreateTOC()">OK</button></div>
   `);
 }
@@ -1151,9 +1180,8 @@ function runCreateTOC() {
 function openIndexEntryModal() {
   const def = selectedEl && selectedEl.item.text ? selectedEl.item.text.slice(0, 28) : '';
   showModal(`
-    <h3>Add Index Entry (Ctrl+Y)</h3>
+    <h3>Add Index Entry</h3>
     <div class="modal-row"><span>Topic:</span><input id="idxTopic" type="text" value="${def}"></div>
-    <div class="modal-row"><span>Type:</span><select id="idxType"><option value="Page">Page reference</option><option value="Cross">Cross-reference</option></select></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const t=document.getElementById('idxTopic').value;if(t){state.indexEntries.push({topic:t,page:formatPageNumber(state.currentPage+1)});}closeModal();">Add</button></div>
   `);
 }
@@ -1167,89 +1195,45 @@ function createIndexBlock() {
 
 function openChangeCaseModal() {
   if (!selectedEl || !selectedEl.item.text) return;
-  showModal(`
-    <h3>Change Case</h3>
-    <div class="modal-actions">
-      <button onclick="selectedEl.item.text=selectedEl.item.text.toUpperCase();closeModal();renderPage();">UPPERCASE</button>
-      <button onclick="selectedEl.item.text=selectedEl.item.text.toLowerCase();closeModal();renderPage();">lowercase</button>
-      <button onclick="closeModal()">Cancel</button>
-    </div>
-  `);
+  showModal(`<h3>Change Case</h3><div class="modal-actions"><button onclick="selectedEl.item.text=selectedEl.item.text.toUpperCase();closeModal();renderPage();">UPPERCASE</button><button onclick="selectedEl.item.text=selectedEl.item.text.toLowerCase();closeModal();renderPage();">lowercase</button><button onclick="closeModal()">Cancel</button></div>`);
 }
 
 function openLinksManager() {
-  showModal(`
-    <h3>Links Manager (Shift+Ctrl+D)</h3>
-    ${state.linksLog.length ? state.linksLog.map(l => `<div class="list-row"><span>${l.name}</span><span>Page ${l.page}</span></div>`).join('') : '<p>कोणतीही बाह्य फाईल लिंक केलेली नाही.</p>'}
-    <div class="modal-actions"><button onclick="closeModal()">OK</button></div>
-  `);
+  showModal(`<h3>Links Manager</h3>${state.linksLog.length ? state.linksLog.map(l => `<div class="list-row"><span>${l.name}</span><span>Page ${l.page}</span></div>`).join('') : '<p>कोणतीही बाह्य फाईल लिंक केलेली नाही.</p>'}<div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
 }
 
 function openFrameOptionsModal() {
   if (!selectedEl) return;
-  showModal(`
-    <h3>Frame Options (Alt+Ctrl+F)</h3>
-    <div class="modal-row"><span>Inset Padding (px):</span><input id="frPad" type="number" value="6" style="width:60px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.el.style.padding=document.getElementById('frPad').value+'px';closeModal();">OK</button></div>
-  `);
+  showModal(`<h3>Frame Options</h3><div class="modal-row"><span>Inset Padding (px):</span><input id="frPad" type="number" value="6" style="width:60px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.el.style.padding=document.getElementById('frPad').value+'px';closeModal();">OK</button></div>`);
 }
 
 function openColumnGuide() {
-  showModal(`
-    <h3>Column Guides</h3>
-    <div class="modal-row"><span>Columns:</span><input id="mCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div>
-    <div class="modal-row"><span>Space between columns:</span><input id="mGap" type="number" min="0" max="60" value="${state.columnGap}" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('mCols').value||1;state.columnGap=+document.getElementById('mGap').value||12;closeModal();renderPage();">OK</button></div>
-  `);
+  showModal(`<h3>Column Guides</h3><div class="modal-row"><span>Columns:</span><input id="mCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div><div class="modal-row"><span>Space:</span><input id="mGap" type="number" min="0" max="60" value="${state.columnGap}" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('mCols').value||1;state.columnGap=+document.getElementById('mGap').value||12;closeModal();renderPage();">OK</button></div>`);
 }
 
 function openPolygonModal() {
   if (!selectedEl) return;
-  showModal(`
-    <h3>Polygon Settings</h3>
-    <div class="modal-row"><span>Number of sides:</span><input id="pSides" type="number" min="3" max="24" value="${selectedEl.item.sides||6}" style="width:65px"></div>
-    <div class="modal-row"><span>Star inset (%):</span><input id="pInset" type="number" min="0" max="80" value="${selectedEl.item.inset||0}" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.sides=+document.getElementById('pSides').value||6;selectedEl.item.inset=+document.getElementById('pInset').value||0;closeModal();renderPage();">OK</button></div>
-  `);
+  showModal(`<h3>Polygon Settings</h3><div class="modal-row"><span>Sides:</span><input id="pSides" type="number" min="3" max="24" value="${selectedEl.item.sides||6}" style="width:65px"></div><div class="modal-row"><span>Inset (%):</span><input id="pInset" type="number" min="0" max="80" value="${selectedEl.item.inset||0}" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.sides=+document.getElementById('pSides').value||6;selectedEl.item.inset=+document.getElementById('pInset').value||0;closeModal();renderPage();">OK</button></div>`);
 }
 
 function openRoundedModal() {
   if (!selectedEl) return;
-  showModal(`
-    <h3>Rounded Corners</h3>
-    <div class="modal-row"><span>Corner Radius (px):</span><input id="rVal" type="number" min="0" max="90" value="${selectedEl.item.radius||12}" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.radius=+document.getElementById('rVal').value||0;closeModal();renderPage();">OK</button></div>
-  `);
+  showModal(`<h3>Rounded Corners</h3><div class="modal-row"><span>Radius (px):</span><input id="rVal" type="number" min="0" max="90" value="${selectedEl.item.radius||12}" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.radius=+document.getElementById('rVal').value||0;closeModal();renderPage();">OK</button></div>`);
 }
 
 function openTextWrapModal() {
   if (!selectedEl) return;
-  showModal(`
-    <h3>Text Wrap (Ctrl+Alt+E)</h3>
-    <div class="modal-row"><span>Wrap Option:</span><select id="twOpt"><option value="true">Wrap around object</option><option value="false">No wrap</option></select></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.textWrap=document.getElementById('twOpt').value==='true';closeModal();renderPage();">OK</button></div>
-  `);
+  showModal(`<h3>Text Wrap</h3><div class="modal-row"><span>Wrap Option:</span><select id="twOpt"><option value="true">Wrap around object</option><option value="false">No wrap</option></select></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.textWrap=document.getElementById('twOpt').value==='true';closeModal();renderPage();">OK</button></div>`);
 }
 
 function openFillStrokeModal() {
   if (!selectedEl) return;
-  showModal(`
-    <h3>Fill and Stroke (Ctrl+U)</h3>
-    <div class="modal-row"><span>Fill:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div>
-    <div class="modal-row"><span>Stroke:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>
-  `);
+  showModal(`<h3>Fill and Stroke</h3><div class="modal-row"><span>Fill:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div><div class="modal-row"><span>Stroke:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>`);
 }
 
 function openPasteMultiple() {
   if (!clipboardItem) return alert('आधी ऑब्जेक्ट Copy करा.');
-  showModal(`
-    <h3>Paste Multiple</h3>
-    <div class="modal-row"><span>Copies:</span><input id="pmN" type="number" min="1" max="20" value="3" style="width:65px"></div>
-    <div class="modal-row"><span>Horizontal offset:</span><input id="pmX" type="number" value="20" style="width:65px"></div>
-    <div class="modal-row"><span>Vertical offset:</span><input id="pmY" type="number" value="20" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runPasteMult()">OK</button></div>
-  `);
+  showModal(`<h3>Paste Multiple</h3><div class="modal-row"><span>Copies:</span><input id="pmN" type="number" min="1" max="20" value="3" style="width:65px"></div><div class="modal-row"><span>X offset:</span><input id="pmX" type="number" value="20" style="width:65px"></div><div class="modal-row"><span>Y offset:</span><input id="pmY" type="number" value="20" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="runPasteMult()">OK</button></div>`);
 }
 function runPasteMult() {
   const n = +document.getElementById('pmN').value || 1;
@@ -1265,12 +1249,7 @@ function runPasteMult() {
 }
 
 function openTableModal() {
-  showModal(`
-    <h3>Insert Adobe Table</h3>
-    <div class="modal-row"><span>Rows:</span><input id="tbR" type="number" min="1" max="15" value="3" style="width:65px"></div>
-    <div class="modal-row"><span>Columns:</span><input id="tbC" type="number" min="1" max="10" value="3" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="pushUndo();getActiveItems().push({id:Date.now()+Math.random(),type:'table',rows:+document.getElementById('tbR').value||3,cols:+document.getElementById('tbC').value||3,x:state.marginInside+10,y:state.marginTop+10,w:320,h:120,z:getActiveItems().length+3,layer:state.activeLayer});closeModal();renderPage();">OK</button></div>
-  `);
+  showModal(`<h3>Insert Adobe Table</h3><div class="modal-row"><span>Rows:</span><input id="tbR" type="number" min="1" max="15" value="3" style="width:65px"></div><div class="modal-row"><span>Columns:</span><input id="tbC" type="number" min="1" max="10" value="3" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="pushUndo();getActiveItems().push({id:Date.now()+Math.random(),type:'table',rows:+document.getElementById('tbR').value||3,cols:+document.getElementById('tbC').value||3,x:state.marginInside+10,y:state.marginTop+10,w:320,h:120,z:getActiveItems().length+3,layer:state.activeLayer});closeModal();renderPage();">OK</button></div>`);
 }
 
 function openInsertPagesModal() {
@@ -1282,21 +1261,10 @@ function openRemovePagesModal() {
 function openAlignObjectsModal() {
   showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>i.x=state.marginInside);closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>i.y=state.marginTop);closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
 }
-function openPreferences() {
-  showModal(`<h3>Preferences (Ctrl+K)</h3><p>Measurements in: Inches (1/16" ticks) | Snap to Guides: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
-}
-function openPrintModal() {
-  showModal(`
-    <h3>Print Document (Ctrl+P)</h3>
-    <div class="modal-row"><span>Copies:</span><input type="number" value="1" min="1" max="99" style="width:55px"><span>Pages:</span><input type="text" value="All (1-${state.pages.length})" style="width:110px"></div>
-    <div class="modal-row"><label><input type="checkbox" checked> Crop Marks & Bleed</label><label><input type="checkbox"> Reader's Spreads</label></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>
-  `);
-}
-function openFindChangeModal() {
-  showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`);
-}
-function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Complete Desktop Publishing Web Studio.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
+function openPreferences() { showModal(`<h3>Preferences</h3><p>1/16" Rulers | Snap: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
+function openPrintModal() { showModal(`<h3>Print Document</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`); }
+function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`); }
+function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Touch & Desktop Publishing Web Studio.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
 function runWordCounter() {
   let w = 0;
@@ -1370,7 +1338,7 @@ function applySwatch(col, target) {
     state.activeFill = col;
     getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.fill = col; });
   }
-  renderPage(); updateSelectionVisuals();
+  renderPage();
 }
 
 function renderDock() {
@@ -1379,7 +1347,7 @@ function renderDock() {
   if (activeDockTab === 'colors') {
     body.innerHTML = `
       <div class="panel-box">
-        <h4>Colors (Ctrl+J)</h4>
+        <h4>Colors</h4>
         <div>Stroke: <b>${state.activeStroke}</b> | Fill: <b>${state.activeFill}</b></div>
         <div class="swatch-grid">
           ${state.colors.map(c => `<div class="swatch" style="background:${c}" onclick="applySwatch('${c}','fill')" oncontextmenu="event.preventDefault();applySwatch('${c}','stroke');"></div>`).join('')}
@@ -1390,7 +1358,7 @@ function renderDock() {
   } else if (activeDockTab === 'styles') {
     body.innerHTML = `
       <div class="panel-box">
-        <h4>Styles (Ctrl+B)</h4>
+        <h4>Styles</h4>
         ${Object.keys(state.styles).map(name => `<div class="list-row"><span>${name}</span><button onclick="applyParagraphStyle('${name}')">Apply</button></div>`).join('')}
         <button onclick="openDefineStylesModal()" style="margin-top:4px;">Define Styles...</button>
       </div>
@@ -1398,13 +1366,13 @@ function renderDock() {
   } else if (activeDockTab === 'layers') {
     body.innerHTML = `
       <div class="panel-box">
-        <h4>Layers (Ctrl+8)</h4>
+        <h4>Layers</h4>
         <button onclick="const n=prompt('Layer Name:','Layer '+(state.layers.length+1));if(n){state.layers.push({name:n,visible:true,locked:false});state.activeLayer=n;renderDock();}" style="margin-bottom:5px;">+ New Layer</button>
         ${state.layers.map((l, idx) => `
           <div class="list-row">
             <span>
-              <input type="checkbox" title="Visible" ${l.visible?'checked':''} onchange="state.layers[${idx}].visible=this.checked;renderPage();">
-              <input type="checkbox" title="Lock" ${l.locked?'checked':''} onchange="state.layers[${idx}].locked=this.checked;renderPage();"> 🔒 ${l.name}
+              <input type="checkbox" ${l.visible?'checked':''} onchange="state.layers[${idx}].visible=this.checked;renderPage();">
+              <input type="checkbox" ${l.locked?'checked':''} onchange="state.layers[${idx}].locked=this.checked;renderPage();"> 🔒 ${l.name}
             </span>
             <button onclick="state.activeLayer='${l.name}';renderDock();">${state.activeLayer===l.name?'Active':'Use'}</button>
           </div>
@@ -1422,30 +1390,19 @@ function renderDock() {
   } else if (activeDockTab === 'hyperlinks') {
     body.innerHTML = `
       <div class="panel-box">
-        <h4>Hyperlinks (Ctrl+9)</h4>
+        <h4>Hyperlinks</h4>
         <button onclick="const u=prompt('URL:','https://');if(u){state.hyperlinks.push(u);renderDock();}">+ New Link</button>
         ${state.hyperlinks.map(u => `<div class="list-row"><span>${u}</span></div>`).join('')}
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `
-      <div class="panel-box">
-        <h4>Keyboard Shortcuts</h4>
-        <p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+I: Tabs | Ctrl+G/L/6/8/9/J/B | Ctrl+Alt+P: Page # | Right-Click: Context Menu | Arrow Keys: Nudge</p>
-      </div>
-    `;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>बोटाने: 14px हँडल्सवरून Resize, + Multi ने अनेक निवड, ✎ Type ने टायपिंग, Long-Press ने मेनू. कीबोर्ड: Tab, Ctrl+Z/S/P/E/G/L/Alt+P, Arrow Keys.</p></div>`;
   } else {
-    body.innerHTML = `
-      <div class="panel-box">
-        <h4>Complete PageMaker 7.0 Guide</h4>
-        <p>• Direct Typing: Text Tool (T) निवडून पानावर क्लिक करताच थेट मराठी/इंग्रजी टाइप करता येते.</p>
-        <p>• Right-Click Context Menu, Drag Sort Pages, Draggable Zero Point (+), Book Palette & Auto-Save सक्रिय आहेत.</p>
-      </div>
-    `;
+    body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• Text बॉक्स निवडल्यावर निळ्या हँडल्सवरून बोटाने ओढून मोठा-लहान करा.</p><p>• मजकूर लिहिण्यासाठी ✎ Type बटणावर किंवा बॉक्सवर Double-Tap करा.</p></div>`;
   }
 }
 
-/* Complete Shortcuts + Arrow Key Micro-Nudge */
+/* Keyboard Shortcuts + Arrow Nudge */
 document.addEventListener('keydown', (e) => {
   const tag = document.activeElement && document.activeElement.tagName;
   if (document.activeElement && (document.activeElement.isContentEditable || tag === 'TEXTAREA' || tag === 'INPUT')) return;
@@ -1462,7 +1419,7 @@ document.addEventListener('keydown', (e) => {
       if (k === 'arrowleft') it.x -= step;
       if (k === 'arrowright') it.x += step;
     });
-    renderPage(); updateSelectionVisuals();
+    renderPage();
     return;
   }
 
