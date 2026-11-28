@@ -165,7 +165,7 @@
   <!-- Touch Quick Action Bar -->
   <div class="touch-strip">
     <button id="btnMultiTouch" onclick="toggleMultiSelectMode()">+ Multi</button>
-    <button onclick="editSelectedTextNow()">✎ Edit Text</button>
+    <button onmousedown="event.preventDefault()" onclick="editSelectedTextNow()">✎ Edit Text</button>
     <button id="btnPositionBar" onclick="togglePositionDrawer()">⌖ Position</button>
     <button onclick="duplicateSelected()">⧉ Duplicate</button>
     <button onclick="saveBundleToFolders()">📁 + Folder</button>
@@ -322,10 +322,10 @@
             <option value="Georgia, serif">Georgia</option>
             <option value="'Courier New', monospace">Courier New</option>
           </select>
-          <button onmousedown="event.preventDefault()" onclick="toggleProp('bold')"><b>B</b></button>
-          <button onmousedown="event.preventDefault()" onclick="toggleProp('italic')"><i>I</i></button>
-          <button onmousedown="event.preventDefault()" onclick="toggleProp('underline')"><u>U</u></button>
-          <button onmousedown="event.preventDefault()" onclick="toggleProp('reverse')">R</button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('bold')"><b>B</b></button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('italic')"><i>I</i></button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('underline')"><u>U</u></button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('reverse')">R</button>
         </div>
         <div class="cp-row">
           <label>Size:<input type="number" id="fontSize" value="12" min="6" max="140" onchange="applyFormat()" /></label>
@@ -339,9 +339,21 @@
             <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(18)">18</button>
             <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(24)">24</button>
           </div>
-          <label title="सिलेक्ट केलेल्या ओळींमधील उभे अंतर">Lead:<input type="number" id="lineLeading" value="14.4" step="0.5" min="4" max="200" oninput="applySelectionSpacing('lead', this.value)" onchange="applySelectionSpacing('lead', this.value)" /></label>
-          <label title="सिलेक्ट केलेल्या ओळीतील शब्दांमधील सारखे अंतर (px)">Word:<input type="number" id="wordSpacingInput" value="0" step="0.5" min="-20" max="150" oninput="applySelectionSpacing('word', this.value)" onchange="applySelectionSpacing('word', this.value)" /></label>
-          <label title="सिलेक्ट केलेल्या शब्द/ओळीतील अक्षरांमधील अंतर (px)">Char:<input type="number" id="charSpacingInput" value="0" step="0.1" min="-10" max="80" oninput="applySelectionSpacing('char', this.value)" onchange="applySelectionSpacing('char', this.value)" /></label>
+          <label title="सिलेक्ट केलेल्या ओळींमधील उभे अंतर">Lead:
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('lead', -1)">−</button>
+            <input type="number" id="lineLeading" value="14.4" step="0.5" min="4" max="200" oninput="applySelectionSpacing('lead', this.value)" onchange="applySelectionSpacing('lead', this.value)" />
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('lead', 1)">+</button>
+          </label>
+          <label title="सिलेक्ट केलेल्या ओळीतील शब्दांमधील सारखे अंतर (px)">Word:
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('word', -1)">−</button>
+            <input type="number" id="wordSpacingInput" value="0" step="0.5" min="-20" max="150" oninput="applySelectionSpacing('word', this.value)" onchange="applySelectionSpacing('word', this.value)" />
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('word', 1)">+</button>
+          </label>
+          <label title="सिलेक्ट केलेल्या शब्द/ओळीतील अक्षरांमधील अंतर (px)">Char:
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('char', -0.2)">−</button>
+            <input type="number" id="charSpacingInput" value="0" step="0.1" min="-10" max="80" oninput="applySelectionSpacing('char', this.value)" onchange="applySelectionSpacing('char', this.value)" />
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('char', 0.2)">+</button>
+          </label>
           <label>Track:<select id="trackPreset" onchange="applyTracking()">
             <option value="0">Normal</option>
             <option value="-1">Tight</option>
