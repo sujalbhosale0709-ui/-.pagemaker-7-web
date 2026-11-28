@@ -3,20 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Adobe PageMaker® 7.0 — Web Studio</title>
+  <title>Adobe PageMaker 7.0 - [Untitled-1.pmd]</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
+  <!-- Classic Windows / PageMaker 7.0 Title Bar -->
   <div class="titlebar">
     <div class="title-left">
-      <span class="app-badge">P7</span>
-      <span>Adobe PageMaker® 7.0 - [Untitled-1]</span>
+      <span class="pm-icon">P7</span>
+      <span id="docTitleText">Adobe PageMaker 7.0 - [Untitled-1.pmd]</span>
     </div>
-    <div class="title-right" id="statusBar">Ready | 100%</div>
+    <div class="title-right" id="statusBar">Page 1 | 100%</div>
   </div>
 
+  <!-- 9-Menu Classic Menu Bar -->
   <div class="menubar" id="menubar">
+    <!-- File -->
     <div class="menu-group">
       <button class="menu-title">File</button>
       <div class="dropdown">
@@ -35,6 +38,7 @@
       </div>
     </div>
 
+    <!-- Edit -->
     <div class="menu-group">
       <button class="menu-title">Edit</button>
       <div class="dropdown">
@@ -54,6 +58,7 @@
       </div>
     </div>
 
+    <!-- Layout -->
     <div class="menu-group">
       <button class="menu-title">Layout</button>
       <div class="dropdown">
@@ -66,13 +71,12 @@
         <button onclick="nextPage()">Go Forward <span>Ctrl+PgDn</span></button>
         <div class="sep"></div>
         <button onclick="openColumnGuide()">Column Guides...</button>
-        <button onclick="addHorizontalGuide()">Add Horizontal Guide</button>
-        <button onclick="addVerticalGuide()">Add Vertical Guide</button>
-        <button onclick="clearGuides()">Clear Guides</button>
+        <button onclick="clearGuides()">Clear Ruler Guides</button>
         <button onclick="toggleAutoflow()">Autoflow: <span id="autoflowLabel">OFF</span></button>
       </div>
     </div>
 
+    <!-- Type -->
     <div class="menu-group">
       <button class="menu-title">Type</button>
       <div class="dropdown">
@@ -96,6 +100,7 @@
       </div>
     </div>
 
+    <!-- Element -->
     <div class="menu-group">
       <button class="menu-title">Element</button>
       <div class="dropdown">
@@ -103,10 +108,10 @@
         <button onclick="attachToFrame()">Frame: Attach Content <span>Ctrl+U</span></button>
         <button onclick="separateFrame()">Frame: Separate Content</button>
         <div class="sep"></div>
-        <button onclick="arrangeItem('front')">Bring to Front <span>Shift+Ctrl+]</span></button>
-        <button onclick="arrangeItem('forward')">Bring Forward <span>Ctrl+]</span></button>
-        <button onclick="arrangeItem('backward')">Send Backward <span>Ctrl+[</span></button>
-        <button onclick="arrangeItem('back')">Send to Back <span>Shift+Ctrl+[</span></button>
+        <button onclick="arrangeItem('front')">Arrange: Bring to Front <span>Shift+Ctrl+]</span></button>
+        <button onclick="arrangeItem('forward')">Arrange: Bring Forward <span>Ctrl+]</span></button>
+        <button onclick="arrangeItem('backward')">Arrange: Send Backward <span>Ctrl+[</span></button>
+        <button onclick="arrangeItem('back')">Arrange: Send to Back <span>Shift+Ctrl+[</span></button>
         <div class="sep"></div>
         <button onclick="openAlignObjectsModal()">Align Objects... <span>Shift+Ctrl+E</span></button>
         <button onclick="openTextWrapModal()">Text Wrap... <span>Ctrl+Alt+E</span></button>
@@ -123,6 +128,7 @@
       </div>
     </div>
 
+    <!-- Utilities -->
     <div class="menu-group">
       <button class="menu-title">Utilities</button>
       <div class="dropdown">
@@ -130,7 +136,6 @@
         <button onclick="openFindChangeModal()">Change... <span>Ctrl+H</span></button>
         <button onclick="runWordCounter()">Plug-ins: Word Counter</button>
         <button onclick="applyDropCap()">Plug-ins: Drop Cap</button>
-        <button onclick="openBookletInfo()">Plug-ins: Build Booklet</button>
         <div class="sep"></div>
         <button onclick="addIndexEntry()">Index Entry... <span>Ctrl+Y</span></button>
         <button onclick="createIndexBlock()">Create Index...</button>
@@ -138,6 +143,7 @@
       </div>
     </div>
 
+    <!-- View -->
     <div class="menu-group">
       <button class="menu-title">View</button>
       <div class="dropdown">
@@ -154,6 +160,7 @@
       </div>
     </div>
 
+    <!-- Window -->
     <div class="menu-group">
       <button class="menu-title">Window</button>
       <div class="dropdown">
@@ -161,21 +168,22 @@
         <button onclick="togglePalette('controlPalette')">Hide/Show Control Palette <span>Ctrl+'</span></button>
         <button onclick="toggleAllPalettes()">Hide/Show All Palettes <span>Tab</span></button>
         <div class="sep"></div>
-        <button onclick="switchDockByName('colors')">Show Colors <span>Ctrl+J</span></button>
-        <button onclick="switchDockByName('styles')">Show Styles <span>Ctrl+B</span></button>
-        <button onclick="switchDockByName('layers')">Show Layers <span>Ctrl+8</span></button>
+        <button onclick="openFloatingDock('colors')">Show Colors <span>Ctrl+J</span></button>
+        <button onclick="openFloatingDock('styles')">Show Styles <span>Ctrl+B</span></button>
+        <button onclick="openFloatingDock('layers')">Show Layers <span>Ctrl+8</span></button>
         <button onclick="switchToMaster()">Show Master Pages <span>Shift+Ctrl+8</span></button>
-        <button onclick="switchDockByName('library')">Show Library</button>
-        <button onclick="switchDockByName('hyperlinks')">Show Hyperlinks <span>Ctrl+9</span></button>
+        <button onclick="openFloatingDock('library')">Show Library</button>
+        <button onclick="openFloatingDock('hyperlinks')">Show Hyperlinks <span>Ctrl+9</span></button>
       </div>
     </div>
 
+    <!-- Help -->
     <div class="menu-group">
       <button class="menu-title">Help</button>
       <div class="dropdown">
+        <button onclick="openFloatingDock('guide')">A-Z PageMaker Guide...</button>
+        <button onclick="openFloatingDock('shortcuts')">All Keyboard Shortcuts...</button>
         <button onclick="openAboutModal()">About PageMaker 7.0...</button>
-        <button onclick="openPdfNotesModal()">PDF Complete Notes (48 Pages)...</button>
-        <button onclick="openShortcutsModal()">All Keyboard Shortcuts...</button>
       </div>
     </div>
 
@@ -183,128 +191,141 @@
     <input type="file" id="loadInput" accept=".json" style="display:none" onchange="loadJSON(event)" />
   </div>
 
-  <div class="control-palette" id="controlPalette">
-    <span class="cp-mode" id="cpModeBadge">T / OBJ</span>
-    <label>Style:
-      <select id="stylePreset" onchange="applyParagraphStyle()">
-        <option value="Body text">Body text</option>
-        <option value="Headline">Headline</option>
-        <option value="Subhead 1">Subhead 1</option>
-        <option value="Subhead 2">Subhead 2</option>
-        <option value="Caption">Caption</option>
-        <option value="Hanging indent">Hanging indent</option>
-      </select>
-    </label>
-    <label>Font:
-      <select id="fontFamily" onchange="applyFormat()">
-        <option value="Tahoma, Arial, sans-serif">Tahoma</option>
-        <option value="'Times New Roman', serif">Times New Roman</option>
-        <option value="'Noto Sans Devanagari', Mangal, sans-serif">Mangal / Marathi</option>
-        <option value="Georgia, serif">Georgia</option>
-        <option value="'Courier New', monospace">Courier New</option>
-      </select>
-    </label>
-    <label>Size:
-      <input type="number" id="fontSize" value="14" min="6" max="200" style="width:48px" onchange="applyFormat()" />
-    </label>
-    <label>Leading:
-      <input type="number" id="lineLeading" value="18" min="6" max="240" style="width:48px" onchange="applyFormat()" />
-    </label>
-    <button onclick="toggleProp('bold')" title="Bold"><b>B</b></button>
-    <button onclick="toggleProp('italic')" title="Italic"><i>I</i></button>
-    <button onclick="toggleProp('underline')" title="Underline"><u>U</u></button>
-    <button onclick="toggleProp('strike')" title="Strikethru"><s>S</s></button>
-    <button onclick="toggleProp('reverse')" title="Reverse">Rev</button>
-    <select id="textAlign" onchange="applyFormat()" title="Alignment">
-      <option value="left">Left</option>
-      <option value="center">Center</option>
-      <option value="right">Right</option>
-      <option value="justify">Justify</option>
-    </select>
-    <label>W:
-      <input type="number" id="objW" placeholder="W" min="10" max="1200" style="width:52px" onchange="applyDimensions()" />
-    </label>
-    <label>H:
-      <input type="number" id="objH" placeholder="H" min="4" max="1600" style="width:52px" onchange="applyDimensions()" />
-    </label>
-    <label>Angle°:
-      <input type="number" id="rotateDeg" value="0" min="-360" max="360" style="width:50px" onchange="applyFormat()" />
-    </label>
-    <label>Zoom:
-      <select id="zoomSelect" onchange="setZoom(this.value)">
-        <option value="0.5">50%</option>
-        <option value="0.75">75%</option>
-        <option value="1" selected>100%</option>
-        <option value="2">200%</option>
-        <option value="4">400%</option>
-      </select>
-    </label>
-  </div>
-
-  <div class="workspace-wrap">
-    <div class="tool-palette" id="toolPalette">
-      <div class="palette-cap">Tools</div>
-      <button class="tool-btn active" data-tool="pointer" title="Pointer Tool">↖</button>
-      <button class="tool-btn" data-tool="text" title="Text Tool (Shift+Alt+F1)">T</button>
-      <button class="tool-btn" data-tool="rotate" title="Rotation Tool (Shift+F2)">↻</button>
-      <button class="tool-btn" data-tool="crop" title="Cropping Tool (Shift+Alt+F2)">◰</button>
-      <button class="tool-btn" data-tool="line" title="Line Tool (Shift+F3)">／</button>
-      <button class="tool-btn" data-tool="cline" title="Constrained Line (Shift+Alt+F3)">—</button>
-      <button class="tool-btn" data-tool="rect" title="Rectangle Tool (Shift+F4)">□</button>
-      <button class="tool-btn" data-tool="rectFrame" title="Rectangle Frame (Shift+Alt+F4)">☒</button>
-      <button class="tool-btn" data-tool="ellipse" title="Ellipse Tool (Shift+F5)">○</button>
-      <button class="tool-btn" data-tool="ellipseFrame" title="Ellipse Frame (Shift+Alt+F5)">⊗</button>
-      <button class="tool-btn" data-tool="polygon" title="Polygon Tool (Shift+F6)">⬡</button>
-      <button class="tool-btn" data-tool="polygonFrame" title="Polygon Frame (Shift+Alt+F6)">❖</button>
-      <button class="tool-btn" data-tool="hand" title="Hand Tool (Shift+F7)">✋</button>
-      <button class="tool-btn" data-tool="zoom" title="Zoom Tool (Shift+Alt+F7)">🔍</button>
+  <!-- Main Workspace Area with Precision 1/16" Rulers -->
+  <div class="main-desk">
+    <!-- Top Ruler Bar -->
+    <div class="top-ruler-row">
+      <div class="zero-corner" title="Zero Point (Click to reset)" onclick="resetZeroPoint()">+</div>
+      <canvas id="topRulerCanvas" height="20"></canvas>
     </div>
 
-    <div class="center-area">
-      <div class="story-editor" id="storyEditor" style="display:none;">
-        <div class="story-header">
-          <span>Story Editor (Ctrl+E to toggle Layout / Ctrl+W to close)</span>
-          <button onclick="toggleStoryView()">Edit Layout</button>
-        </div>
-        <textarea id="storyTextarea" placeholder="येथे संपूर्ण मजकूर एडिट करा..."></textarea>
+    <!-- Middle Body: Left Ruler + Pasteboard + Floating Tool Palette + Optional Dock -->
+    <div class="desk-middle">
+      <div class="left-ruler-col">
+        <canvas id="leftRulerCanvas" width="20"></canvas>
       </div>
 
-      <div class="ruler-top" id="rulerTop">0" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 1" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 3" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 4" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 5" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 6" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 7" &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 8"</div>
+      <!-- Classic Floating 2-Column Tool Palette -->
+      <div class="tool-palette" id="toolPalette">
+        <div class="palette-grip" title="PageMaker Tools"></div>
+        <button class="tool-btn active" data-tool="pointer" title="Pointer Tool">↖</button>
+        <button class="tool-btn" data-tool="text" title="Text Tool (Shift+Alt+F1)">T</button>
+        <button class="tool-btn" data-tool="rotate" title="Rotation Tool (Shift+F2)">↻</button>
+        <button class="tool-btn" data-tool="crop" title="Cropping Tool (Shift+Alt+F2)">◰</button>
+        <button class="tool-btn" data-tool="line" title="Line Tool (Shift+F3)">＼</button>
+        <button class="tool-btn" data-tool="cline" title="Constrained Line (Shift+Alt+F3)">—</button>
+        <button class="tool-btn" data-tool="rect" title="Rectangle Tool (Shift+F4)">□</button>
+        <button class="tool-btn" data-tool="rectFrame" title="Rectangle Frame (Shift+Alt+F4)">☒</button>
+        <button class="tool-btn" data-tool="ellipse" title="Ellipse Tool (Shift+F5)">○</button>
+        <button class="tool-btn" data-tool="ellipseFrame" title="Ellipse Frame (Shift+Alt+F5)">⊗</button>
+        <button class="tool-btn" data-tool="polygon" title="Polygon Tool (Shift+F6)">⬡</button>
+        <button class="tool-btn" data-tool="polygonFrame" title="Polygon Frame (Shift+Alt+F6)">❖</button>
+        <button class="tool-btn" data-tool="hand" title="Hand Tool (Shift+F7)">✋</button>
+        <button class="tool-btn" data-tool="zoom" title="Zoom Tool (Shift+Alt+F7)">🔍</button>
+      </div>
 
-      <div class="pasteboard-body">
-        <div class="ruler-left" id="rulerLeft">0"<br><br><br>1"<br><br><br>2"<br><br><br>3"<br><br><br>4"<br><br><br>5"<br><br><br>6"<br><br><br>7"<br><br><br>8"<br><br><br>9"<br><br><br>10"<br><br><br>11"</div>
-        <div class="pasteboard" id="pasteboard">
-          <div class="page-stage" id="pageStage">
-            <div class="page" id="page">
-              <div class="master-banner" id="masterBanner">Master Page (LM / RM)</div>
-              <div class="margin-box" id="marginBox"></div>
-              <div class="page-num-badge" id="pageNumBadge">1</div>
-            </div>
+      <!-- Story Editor (Ctrl+E) -->
+      <div class="story-editor" id="storyEditor" style="display:none;">
+        <div class="story-header">
+          <span>Story Editor — Edit Text (Ctrl+E to return to Layout)</span>
+          <button onclick="toggleStoryView()">Layout View</button>
+        </div>
+        <textarea id="storyTextarea" placeholder="येथे संपूर्ण मजकूर टाइप किंवा एडिट करा..."></textarea>
+      </div>
+
+      <!-- Gray Pasteboard & White Page -->
+      <div class="pasteboard" id="pasteboard">
+        <div class="page-stage" id="pageStage">
+          <div class="page" id="page">
+            <div class="master-banner" id="masterBanner">Master Page (LM / RM — Ctrl+Alt+P)</div>
+            <div class="margin-box" id="marginBox"></div>
+            <div class="page-num-badge" id="pageNumBadge">1</div>
           </div>
         </div>
       </div>
 
-      <div class="page-bar">
-        <button class="lm-btn" onclick="switchToMaster()" title="Master Pages (L | R)">L | R</button>
-        <div id="pageTabs" style="display:flex; gap:3px; flex-wrap:wrap;"></div>
-        <button onclick="addPage()">+ Page</button>
-        <button onclick="removeCurrentPage()">- Page</button>
-        <button onclick="openColumnGuide()">Columns</button>
+      <!-- Floating Right Palette Window (Hidden by default so pasteboard looks authentic; opens via Window menu or shortcuts) -->
+      <div class="floating-dock" id="floatingDock" style="display:none;">
+        <div class="dock-header">
+          <span id="dockTitle">Colors</span>
+          <button onclick="document.getElementById('floatingDock').style.display='none'">✕</button>
+        </div>
+        <div class="dock-tabs">
+          <button data-dock="colors" onclick="openFloatingDock('colors')">Colors</button>
+          <button data-dock="styles" onclick="openFloatingDock('styles')">Styles</button>
+          <button data-dock="layers" onclick="openFloatingDock('layers')">Layers</button>
+          <button data-dock="library" onclick="openFloatingDock('library')">Library</button>
+          <button data-dock="guide" onclick="openFloatingDock('guide')">A-Z</button>
+        </div>
+        <div class="dock-body" id="dockBody"></div>
       </div>
     </div>
 
-    <div class="side-dock" id="sideDock">
-      <div class="dock-tabs">
-        <button class="active" data-dock="colors" onclick="switchDock('colors', this)">Colors</button>
-        <button data-dock="styles" onclick="switchDock('styles', this)">Styles</button>
-        <button data-dock="layers" onclick="switchDock('layers', this)">Layers</button>
-        <button data-dock="library" onclick="switchDock('library', this)">Library</button>
-        <button data-dock="hyperlinks" onclick="switchDock('hyperlinks', this)">Links</button>
+    <!-- Authentic Bottom Control Palette (Just like PageMaker 7.0) -->
+    <div class="control-palette" id="controlPalette">
+      <div class="cp-grip"></div>
+      <span class="cp-badge" id="cpModeBadge">T</span>
+      <select id="fontFamily" onchange="applyFormat()" title="Font">
+        <option value="'Times New Roman', serif">Times New Roman</option>
+        <option value="'Noto Sans Devanagari', Mangal, sans-serif">Mangal / Marathi</option>
+        <option value="Tahoma, Arial, sans-serif">Tahoma</option>
+        <option value="Georgia, serif">Georgia</option>
+        <option value="'Courier New', monospace">Courier New</option>
+      </select>
+      <div class="cp-stack">
+        <div class="cp-row">
+          <label>Size:<input type="number" id="fontSize" value="12" min="6" max="200" onchange="applyFormat()" /></label>
+          <button onclick="toggleProp('bold')" title="Bold"><b>B</b></button>
+          <button onclick="toggleProp('italic')" title="Italic"><i>I</i></button>
+          <button onclick="toggleProp('underline')" title="Underline"><u>U</u></button>
+          <button onclick="toggleProp('strike')" title="Strikethru"><s>S</s></button>
+          <button onclick="toggleProp('reverse')" title="Reverse">R</button>
+          <button onclick="setAlign('left')" title="Align Left">≡</button>
+          <button onclick="setAlign('center')" title="Center">≣</button>
+          <button onclick="setAlign('right')" title="Right">≢</button>
+          <button onclick="setAlign('justify')" title="Justify">▤</button>
+          <label>X:<input type="number" id="objX" placeholder="X" onchange="applyPos()" /></label>
+          <label>W:<input type="number" id="objW" placeholder="W" onchange="applyDimensions()" /></label>
+          <label>Angle:<input type="number" id="rotateDeg" value="0" onchange="applyFormat()" />°</label>
+        </div>
+        <div class="cp-row">
+          <label>Lead:<input type="number" id="lineLeading" value="14.4" step="0.5" min="6" max="240" onchange="applyFormat()" /></label>
+          <select id="trackPreset" onchange="applyTracking()" title="Expert Tracking">
+            <option value="0">No Track</option>
+            <option value="-0.5">Tight</option>
+            <option value="1">Loose</option>
+            <option value="2">Very Loose</option>
+          </select>
+          <select id="zoomSelect" onchange="setZoom(this.value)" title="Zoom">
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+            <option value="1" selected>100%</option>
+            <option value="2">200%</option>
+            <option value="4">400%</option>
+          </select>
+          <label>Y:<input type="number" id="objY" placeholder="Y" onchange="applyPos()" /></label>
+          <label>H:<input type="number" id="objH" placeholder="H" onchange="applyDimensions()" /></label>
+          <button onclick="openFloatingDock('colors')" title="Colors (Ctrl+J)">Colors</button>
+          <button onclick="openFloatingDock('layers')" title="Layers (Ctrl+8)">Layers</button>
+        </div>
       </div>
-      <div class="dock-body" id="dockBody"></div>
+    </div>
+
+    <!-- Bottom Page Icon Strip (L R 1 2 3 ... with folded corner look) -->
+    <div class="page-bar">
+      <div class="master-pair">
+        <button class="pm-page-icon master-icon" id="btnMaster" onclick="switchToMaster()" title="Master Pages (L | R)">L</button>
+        <button class="pm-page-icon master-icon" onclick="switchToMaster()" title="Master Pages (L | R)">R</button>
+      </div>
+      <div class="page-tabs-scroll" id="pageTabs"></div>
+      <button class="page-nav-btn" onclick="prevPage()" title="Previous Page">◀</button>
+      <button class="page-nav-btn" onclick="nextPage()" title="Next Page">▶</button>
+      <button class="page-nav-btn" onclick="addPage()" title="Insert Page">+</button>
+      <button class="page-nav-btn" onclick="removeCurrentPage()" title="Remove Page">-</button>
     </div>
   </div>
 
+  <!-- Universal Dialog Modal -->
   <div class="modal-backdrop" id="universalModal">
     <div class="modal" id="modalContent"></div>
   </div>
