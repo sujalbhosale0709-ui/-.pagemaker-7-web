@@ -47,6 +47,30 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; border-radius: 2px;
 }
 .touch-strip button.active-mode { background: #0a246a; color: #fff; }
+.touch-strip button.btn-changes-export { background: #15803d; color: #fff; border-color: #14532d; }
+
+/* PixelLab Style Position & 0.1 / 0.10 px Fine Nudge Bar */
+.position-drawer {
+  background: #e5e1ce; border-bottom: 1px solid #666;
+  padding: 4px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; flex-shrink: 0; z-index: 45;
+}
+.pos-block { display: flex; flex-direction: column; gap: 3px; }
+.pos-lbl { font-size: 10.5px; font-weight: bold; color: #0a246a; }
+.pos-9-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.pos-9-grid button {
+  background: #fff; border: 1px solid #666; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer;
+}
+.pos-9-grid button.center-page-btn { background: #0a246a; color: #fff; }
+.nudge-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.nudge-row select { font-size: 11px; padding: 2px 4px; border: 1px solid #666; background: #fff; font-weight: bold; }
+.nudge-row button {
+  min-width: 26px; height: 24px; background: #ece9d8; border: 1px solid #404040;
+  font-size: 11px; font-weight: bold; cursor: pointer;
+}
+.nudge-row button:active { background: #316ac5; color: #fff; }
+.pos-readout {
+  background: #fff; border: 1px solid #808080; padding: 2px 6px; font-size: 10.5px; font-weight: bold; color: #0a246a;
+}
 
 /* Floating Long-Press Toolbar */
 .context-menu {
@@ -325,11 +349,13 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .cp-view { display: flex; align-items: center; gap: 6px; }
 .cp-stack { display: flex; flex-direction: column; gap: 2px; }
 .cp-row { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.control-palette input[type="number"] { width: 44px; font-size: 11px; padding: 1px 2px; }
+.control-palette input[type="number"] { width: 48px; font-size: 11px; padding: 1px 2px; }
 .control-palette select { font-size: 11px; padding: 1px 2px; }
 .control-palette button { font-size: 11px; padding: 2px 6px; cursor: pointer; background: #f5f4ea; border: 1px solid #808080; }
+.quick-size-strip { display: inline-flex; gap: 2px; }
+.quick-size-strip button { padding: 1px 4px; font-size: 10px; font-weight: bold; }
 
-/* Always-Visible Page Bar with L | R Master Pair */
+/* Always-Visible Page Bar with L | R Master Pair & changes.all Strip */
 .page-bar {
   background: #ece9d8; border-top: 1px solid #808080;
   padding: 2px 6px; display: flex; align-items: center; gap: 4px;
@@ -348,6 +374,10 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   background: #ccc; border-left: 1px solid #000; border-bottom: 1px solid #000;
 }
 .pm-page-icon.active { background: #000; color: #fff; }
+.pm-page-icon.saved-change-icon { background: #dbeafe; border-color: #1d4ed8; color: #1e3a8a; }
+.pm-page-icon.saved-change-icon.active { background: #1d4ed8; color: #fff; }
+.changes-strip-sep { color: #666; font-weight: bold; margin: 0 2px; }
+.changes-strip-lbl { font-size: 10.5px; font-weight: bold; color: #1e3a8a; white-space: nowrap; }
 .master-icon { background: #dcd8c4; }
 .master-icon.active { background: #000; color: #fff; }
 .page-nav-btn { height: 22px; padding: 0 7px; font-size: 11px; background: #ece9d8; border: 1px solid #808080; cursor: pointer; font-weight: bold; flex-shrink: 0; }
@@ -370,7 +400,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .sort-thumb { background: #fff; border: 1px solid #000; padding: 12px 4px; text-align: center; font-weight: bold; cursor: grab; }
 
 @media print {
-  .titlebar, .menubar, .touch-strip, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge, .margin-box, .column-guide, .master-banner, .tree-tip-plus, .tree-span-handle, .tree-stub-handle { display: none !important; }
+  .titlebar, .menubar, .touch-strip, .position-drawer, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge, .margin-box, .column-guide, .master-banner, .tree-tip-plus, .tree-span-handle, .tree-stub-handle { display: none !important; }
   body, .main-desk, .desk-middle, .pasteboard, .page-stage, .spread-wrap { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; display: block !important; transform: none !important; }
   .page { box-shadow: none !important; border: none !important; margin: 0 auto !important; }
   .item { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
