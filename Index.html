@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PageMaker 7.0 Web Prototype</title>
+  <title>Adobe PageMaker 7.0 — Complete Web Workspace & Guide</title>
   <style>
     * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; }
     body { margin: 0; background: #5a5a5a; color: #111; user-select: none; }
@@ -11,126 +11,243 @@
     /* Menu Bar */
     .menubar {
       background: #ece9d8; border-bottom: 1px solid #808080;
-      padding: 4px 8px; display: flex; gap: 14px; font-size: 13px;
+      padding: 4px 8px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px;
     }
     .menubar button {
-      background: none; border: none; cursor: pointer; padding: 2px 6px; font-size: 13px;
+      background: none; border: 1px solid transparent; cursor: pointer; padding: 3px 8px; font-size: 13px;
     }
     .menubar button:hover { background: #316ac5; color: #fff; }
 
     /* Control Palette */
     .control-palette {
       background: #ece9d8; border-bottom: 1px solid #808080;
-      padding: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px;
+      padding: 5px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px;
     }
-    .control-palette label { display: flex; align-items: center; gap: 4px; }
+    .control-palette label { display: flex; align-items: center; gap: 3px; }
     .control-palette input, .control-palette select { font-size: 12px; padding: 2px 4px; }
+    .control-palette button { padding: 2px 6px; cursor: pointer; font-size: 12px; }
 
     /* Main Layout */
     .workspace-wrap {
-      display: flex; height: calc(100vh - 70px); position: relative; overflow: hidden;
+      display: flex; height: calc(100vh - 76px); position: relative; overflow: hidden;
     }
 
     /* Tool Palette */
     .tool-palette {
-      width: 66px; background: #ece9d8; border-right: 1px solid #808080;
+      width: 72px; background: #ece9d8; border-right: 1px solid #808080;
       padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start;
-      z-index: 10;
+      z-index: 15;
     }
     .tool-btn {
-      height: 28px; border: 1px solid #7f9db9; background: #f5f4ea;
+      height: 30px; border: 1px solid #7f9db9; background: #f5f4ea;
       cursor: pointer; font-size: 12px; font-weight: bold;
     }
-    .tool-btn.active {
-      background: #316ac5; color: #fff; border-color: #1d468a;
-    }
+    .tool-btn.active { background: #316ac5; color: #fff; border-color: #1d468a; }
 
-    /* Pasteboard & Page */
+    /* Center Pasteboard */
+    .center-area {
+      flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #707070;
+    }
     .pasteboard {
       flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start;
-      padding: 30px; background: #707070;
+      padding: 24px;
+    }
+    .page-stage {
+      transform-origin: top center; transition: transform 0.12s ease;
     }
     .page {
-      position: relative; background: #fff; width: 595px; height: 842px; /* A4 approx at 72dpi scaled */
+      position: relative; background: #fff; width: 595px; height: 842px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.45); overflow: hidden;
     }
     .margin-box {
-      position: absolute; border: 1px dashed #3b82f6; pointer-events: none;
+      position: absolute; border: 1px dashed #3b82f6; pointer-events: none; z-index: 1;
+    }
+    .column-guide {
+      position: absolute; top: 0; bottom: 0; border-right: 1px dotted rgba(220,38,38,0.45);
+      pointer-events: none; z-index: 1;
+    }
+    .page-num-badge {
+      position: absolute; bottom: 12px; right: 16px; font-size: 11px; color: #555; pointer-events: none; z-index: 2;
+    }
+    .master-banner {
+      position: absolute; top: 6px; left: 10px; font-size: 11px; background: #fef08a;
+      padding: 1px 6px; border: 1px solid #ca8a04; z-index: 5; display: none;
     }
 
     /* Objects on Page */
-    .item {
-      position: absolute; cursor: move;
-    }
-    .item.selected {
-      outline: 1.5px solid #0055ff;
-    }
+    .item { position: absolute; cursor: move; z-index: 3; }
+    .item.selected { outline: 1.5px solid #0055ff; }
+    .item.locked { cursor: not-allowed; }
     .text-item {
-      min-width: 90px; min-height: 28px; padding: 4px; white-space: pre-wrap;
+      min-width: 100px; min-height: 28px; padding: 4px; white-space: pre-wrap;
     }
-    .text-item[contenteditable="true"] {
-      cursor: text; outline: 1.5px dashed #0055ff;
+    .text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; }
+    .rect-item { width: 150px; height: 95px; }
+    .ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
+    .polygon-item { width: 120px; height: 120px; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); }
+    .line-item { width: 160px; height: 4px; background: #000; }
+    .frame-item {
+      width: 160px; height: 110px; border: 1.5px dashed #2563eb;
+      display: flex; align-items: center; justify-content: center; font-size: 12px; color: #1e40af;
+      background: rgba(59,130,246,0.06);
     }
-    .rect-item { width: 140px; height: 90px; }
-    .ellipse-item { width: 120px; height: 90px; border-radius: 50%; }
-    .line-item { width: 150px; height: 4px; background: #000; }
+
+    /* Bottom Page Strip */
+    .page-bar {
+      background: #ece9d8; border-top: 1px solid #808080;
+      padding: 4px 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; flex-wrap: wrap;
+    }
+    .page-tab {
+      padding: 2px 8px; border: 1px solid #888; background: #f5f4ea; cursor: pointer;
+    }
+    .page-tab.active { background: #316ac5; color: #fff; border-color: #1d468a; }
+
+    /* Right Side Dock (Layers, TOC/Index, Full PDF Reference) */
+    .side-dock {
+      width: 340px; background: #ece9d8; border-left: 1px solid #808080;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .dock-tabs {
+      display: flex; border-bottom: 1px solid #808080; background: #dcd8c4;
+    }
+    .dock-tabs button {
+      flex: 1; padding: 6px 4px; border: none; background: none; cursor: pointer; font-size: 12px; font-weight: bold;
+    }
+    .dock-tabs button.active { background: #ece9d8; border-bottom: 2px solid #316ac5; }
+    .dock-body {
+      flex: 1; overflow-y: auto; padding: 10px; font-size: 12px;
+    }
+    .layer-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 5px 6px; border: 1px solid #bbb; background: #fff; margin-bottom: 5px;
+    }
+    .guide-card {
+      background: #fff; border: 1px solid #c5c5c5; padding: 8px; margin-bottom: 8px; border-radius: 3px;
+    }
+    .guide-card h4 { margin: 0 0 4px; font-size: 13px; color: #1d468a; }
+    .guide-card p, .guide-card li { margin: 2px 0; line-height: 1.45; }
+    table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 6px; font-size: 11px; }
+    th, td { border: 1px solid #aaa; padding: 4px 6px; text-align: left; }
+    th { background: #dfe6f2; }
 
     /* Modal */
     .modal-backdrop {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4);
-      justify-content: center; align-items: center; z-index: 50;
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      justify-content: center; align-items: center; z-index: 100;
     }
     .modal {
       background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
-      padding: 14px; width: 320px; font-size: 13px;
+      padding: 14px; width: 340px; max-width: 92vw; font-size: 13px;
     }
     .modal h3 { margin: 0 0 10px; font-size: 14px; }
     .modal-row { display: flex; justify-content: space-between; margin-bottom: 8px; align-items: center; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+    @media print {
+      .menubar, .control-palette, .tool-palette, .page-bar, .side-dock { display: none !important; }
+      body, .center-area, .pasteboard { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+      .page { box-shadow: none !important; }
+      .item.selected { outline: none !important; }
+    }
   </style>
 </head>
 <body>
 
+  <!-- Menu Bar -->
   <div class="menubar">
-    <button onclick="openDocSetup()">File / Document Setup</button>
-    <button onclick="deleteSelected()">Delete Selected</button>
-    <button onclick="clearPage()">Clear Page</button>
+    <button onclick="openDocSetup()">File / Setup</button>
+    <button onclick="saveJSON()">Save</button>
+    <button onclick="document.getElementById('loadInput').click()">Open</button>
+    <input type="file" id="loadInput" accept=".json" style="display:none" onchange="loadJSON(event)" />
+    <button onclick="window.print()">Print</button>
+    <button onclick="arrangeItem('front')">Bring to Front</button>
+    <button onclick="arrangeItem('back')">Send to Back</button>
+    <button onclick="toggleLock()">Lock/Unlock</button>
+    <button onclick="deleteSelected()">Delete</button>
+    <button onclick="toggleSideDock()">Hide/Show Panel</button>
   </div>
 
+  <!-- Control Palette -->
   <div class="control-palette">
     <label>Font:
       <select id="fontFamily" onchange="applyFormat()">
         <option value="Tahoma, Arial, sans-serif">Tahoma</option>
+        <option value="'Noto Sans Devanagari', Mangal, sans-serif">Mangal / Devanagari</option>
         <option value="Georgia, serif">Georgia</option>
         <option value="'Courier New', monospace">Courier New</option>
       </select>
     </label>
     <label>Size:
-      <input type="number" id="fontSize" value="16" min="8" max="96" style="width:54px" onchange="applyFormat()" />
+      <input type="number" id="fontSize" value="16" min="8" max="120" style="width:52px" onchange="applyFormat()" />
     </label>
     <button onclick="toggleBold()"><b>B</b></button>
     <button onclick="toggleItalic()"><i>I</i></button>
-    <label>Text/Stroke Color:
+    <button onclick="toggleUnderline()"><u>U</u></button>
+    <select id="textAlign" onchange="applyFormat()" title="Alignment">
+      <option value="left">Left</option>
+      <option value="center">Center</option>
+      <option value="right">Right</option>
+      <option value="justify">Justify</option>
+    </select>
+    <label>Stroke/Text:
       <input type="color" id="strokeColor" value="#000000" onchange="applyFormat()" />
     </label>
-    <label>Fill Color:
+    <label>Fill:
       <input type="color" id="fillColor" value="#ffffff" onchange="applyFormat()" />
+    </label>
+    <label>Zoom:
+      <select id="zoomSelect" onchange="setZoom(this.value)">
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1" selected>100%</option>
+        <option value="1.25">125%</option>
+      </select>
     </label>
   </div>
 
+  <!-- Main Workspace -->
   <div class="workspace-wrap">
-    <div class="tool-palette">
-      <button class="tool-btn active" data-tool="pointer" title="Pointer">↖</button>
-      <button class="tool-btn" data-tool="text" title="Text Tool">T</button>
+    <!-- Tool Palette -->
+    <div class="tool-palette" id="toolPalette">
+      <button class="tool-btn active" data-tool="pointer" title="Pointer (↖)">↖</button>
+      <button class="tool-btn" data-tool="text" title="Text Tool (T)">T</button>
       <button class="tool-btn" data-tool="line" title="Line Tool">／</button>
       <button class="tool-btn" data-tool="rect" title="Rectangle Tool">□</button>
       <button class="tool-btn" data-tool="ellipse" title="Ellipse Tool">○</button>
+      <button class="tool-btn" data-tool="polygon" title="Polygon Tool">⬡</button>
+      <button class="tool-btn" data-tool="frame" title="Frame Tool">⊞</button>
     </div>
 
-    <div class="pasteboard" id="pasteboard">
-      <div class="page" id="page">
-        <div class="margin-box" id="marginBox"></div>
+    <!-- Page Area -->
+    <div class="center-area">
+      <div class="pasteboard" id="pasteboard">
+        <div class="page-stage" id="pageStage">
+          <div class="page" id="page">
+            <div class="master-banner" id="masterBanner">Master Page (L/R)</div>
+            <div class="margin-box" id="marginBox"></div>
+            <div class="page-num-badge" id="pageNumBadge">Page 1</div>
+          </div>
+        </div>
       </div>
+
+      <div class="page-bar">
+        <button onclick="switchToMaster()">L/R Master</button>
+        <div id="pageTabs" style="display:flex; gap:4px; flex-wrap:wrap;"></div>
+        <button onclick="addPage()">+ Insert Page</button>
+        <button onclick="removeCurrentPage()">- Remove Page</button>
+        <button onclick="openColumnGuide()">Columns</button>
+      </div>
+    </div>
+
+    <!-- Right Dock: Layers & Complete PDF Guide -->
+    <div class="side-dock" id="sideDock">
+      <div class="dock-tabs">
+        <button class="active" onclick="switchDock('layers', this)">Layers & TOC</button>
+        <button onclick="switchDock('guide', this)">PDF माहिती (Guide)</button>
+        <button onclick="switchDock('shortcuts', this)">Shortcuts</button>
+      </div>
+
+      <div class="dock-body" id="dockBody"></div>
     </div>
   </div>
 
@@ -147,15 +264,15 @@
       </div>
       <div class="modal-row">
         <span>Width (px):</span>
-        <input type="number" id="docWidth" value="595" style="width:80px" />
+        <input type="number" id="docWidth" value="595" style="width:85px" />
       </div>
       <div class="modal-row">
         <span>Height (px):</span>
-        <input type="number" id="docHeight" value="842" style="width:80px" />
+        <input type="number" id="docHeight" value="842" style="width:85px" />
       </div>
       <div class="modal-row">
         <span>Margin (px):</span>
-        <input type="number" id="docMargin" value="36" style="width:80px" />
+        <input type="number" id="docMargin" value="36" style="width:85px" />
       </div>
       <div class="modal-actions">
         <button onclick="closeDocSetup()">Cancel</button>
@@ -165,18 +282,155 @@
   </div>
 
   <script>
+    const state = {
+      width: 595,
+      height: 842,
+      margin: 36,
+      columns: 1,
+      isMaster: false,
+      currentPage: 0,
+      pages: [[]],
+      masterItems: [],
+      layers: ['Layer 1', 'Layer 2'],
+      activeLayer: 'Layer 1'
+    };
+
+    let currentTool = 'pointer';
+    let selectedEl = null;
+    let activeDockTab = 'layers';
+
     const page = document.getElementById('page');
     const marginBox = document.getElementById('marginBox');
-    let currentTool = 'pointer';
-    let selectedItem = null;
+    const pageNumBadge = document.getElementById('pageNumBadge');
+    const masterBanner = document.getElementById('masterBanner');
 
-    function updateMargins(marginPx = 36) {
-      marginBox.style.top = marginPx + 'px';
-      marginBox.style.left = marginPx + 'px';
-      marginBox.style.right = marginPx + 'px';
-      marginBox.style.bottom = marginPx + 'px';
+    function getActiveItems() {
+      return state.isMaster ? state.masterItems : state.pages[state.currentPage];
     }
-    updateMargins(36);
+
+    function renderPage() {
+      page.style.width = state.width + 'px';
+      page.style.height = state.height + 'px';
+      marginBox.style.top = state.margin + 'px';
+      marginBox.style.left = state.margin + 'px';
+      marginBox.style.right = state.margin + 'px';
+      marginBox.style.bottom = state.margin + 'px';
+
+      page.querySelectorAll('.column-guide').forEach(g => g.remove());
+      if (state.columns > 1) {
+        const usableW = state.width - state.margin * 2;
+        const colW = usableW / state.columns;
+        for (let i = 1; i < state.columns; i++) {
+          const g = document.createElement('div');
+          g.className = 'column-guide';
+          g.style.left = (state.margin + colW * i) + 'px';
+          page.appendChild(g);
+        }
+      }
+
+      masterBanner.style.display = state.isMaster ? 'block' : 'none';
+      pageNumBadge.textContent = state.isMaster ? 'Master Page' : `Page ${state.currentPage + 1} of ${state.pages.length}`;
+
+      page.querySelectorAll('.item').forEach(n => n.remove());
+      selectedEl = null;
+
+      // Render master items lightly on normal pages
+      if (!state.isMaster) {
+        state.masterItems.forEach(item => {
+          const el = createDomItem(item, true);
+          page.appendChild(el);
+        });
+      }
+
+      getActiveItems().forEach(item => {
+        const el = createDomItem(item, false);
+        page.appendChild(el);
+      });
+
+      renderPageTabs();
+      renderDock();
+    }
+
+    function createDomItem(item, isMasterGhost) {
+      const el = document.createElement('div');
+      el.className = `item ${item.type}-item` + (item.locked ? ' locked' : '');
+      el.dataset.id = item.id;
+      el.style.left = item.x + 'px';
+      el.style.top = item.y + 'px';
+      el.style.zIndex = item.z || 3;
+
+      if (isMasterGhost) {
+        el.style.pointerEvents = 'none';
+        el.style.opacity = '0.85';
+      }
+
+      if (item.type === 'text') {
+        el.textContent = item.text || 'मजकूर येथे लिहा';
+        el.style.color = item.stroke || '#000000';
+        el.style.fontFamily = item.font || 'Tahoma, Arial, sans-serif';
+        el.style.fontSize = (item.size || 16) + 'px';
+        el.style.fontWeight = item.bold ? 'bold' : 'normal';
+        el.style.fontStyle = item.italic ? 'italic' : 'normal';
+        el.style.textDecoration = item.underline ? 'underline' : 'none';
+        el.style.textAlign = item.align || 'left';
+      } else if (item.type === 'line') {
+        el.style.background = item.stroke || '#000000';
+      } else if (item.type === 'frame') {
+        el.textContent = item.text || 'Frame';
+        el.style.borderColor = item.stroke || '#2563eb';
+      } else {
+        el.style.border = `2px solid ${item.stroke || '#000000'}`;
+        el.style.background = item.fill || '#ffffff';
+      }
+
+      if (!isMasterGhost) {
+        el.addEventListener('mousedown', (e) => {
+          if (currentTool !== 'pointer') return;
+          if (item.type === 'text' && el.isContentEditable) return;
+          e.stopPropagation();
+          selectDomItem(el, item);
+          if (item.locked) return;
+
+          const startX = e.clientX, startY = e.clientY;
+          const origX = item.x, origY = item.y;
+
+          function onMove(ev) {
+            item.x = origX + ev.clientX - startX;
+            item.y = origY + ev.clientY - startY;
+            el.style.left = item.x + 'px';
+            el.style.top = item.y + 'px';
+          }
+          function onUp() {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+          }
+          window.addEventListener('mousemove', onMove);
+          window.addEventListener('mouseup', onUp);
+        });
+
+        if (item.type === 'text') {
+          el.addEventListener('dblclick', (e) => {
+            if (item.locked) return;
+            e.stopPropagation();
+            el.contentEditable = 'true';
+            el.focus();
+          });
+          el.addEventListener('blur', () => {
+            el.contentEditable = 'false';
+            item.text = el.textContent;
+            renderDock();
+          });
+        }
+      }
+
+      return el;
+    }
+
+    function selectDomItem(el, item) {
+      page.querySelectorAll('.item').forEach(n => n.classList.remove('selected'));
+      selectedEl = el ? { el, item } : null;
+      if (el) el.classList.add('selected');
+    }
 
     document.querySelectorAll('.tool-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -186,163 +440,241 @@
       });
     });
 
-    function selectItem(el) {
-      if (selectedItem) selectedItem.classList.remove('selected');
-      selectedItem = el;
-      if (selectedItem) selectedItem.classList.add('selected');
-    }
-
-    function makeDraggable(el) {
-      let startX, startY, origX, origY, dragging = false;
-
-      el.addEventListener('mousedown', (e) => {
-        if (currentTool !== 'pointer') return;
-        if (el.classList.contains('text-item') && el.isContentEditable) return;
-        e.stopPropagation();
-        selectItem(el);
-        dragging = true;
-        startX = e.clientX;
-        startY = e.clientY;
-        origX = parseInt(el.style.left || 0, 10);
-        origY = parseInt(el.style.top || 0, 10);
-
-        function onMove(ev) {
-          if (!dragging) return;
-          el.style.left = (origX + ev.clientX - startX) + 'px';
-          el.style.top = (origY + ev.clientY - startY) + 'px';
-        }
-        function onUp() {
-          dragging = false;
-          window.removeEventListener('mousemove', onMove);
-          window.removeEventListener('mouseup', onUp);
-        }
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
-      });
-
-      if (el.classList.contains('text-item')) {
-        el.addEventListener('dblclick', (e) => {
-          e.stopPropagation();
-          el.contentEditable = 'true';
-          el.focus();
-        });
-        el.addEventListener('blur', () => {
-          el.contentEditable = 'false';
-        });
-      }
-    }
-
     page.addEventListener('mousedown', (e) => {
-      if (e.target !== page && e.target !== marginBox) return;
+      if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
       if (currentTool === 'pointer') {
-        selectItem(null);
+        selectDomItem(null, null);
         return;
       }
 
       const rect = page.getBoundingClientRect();
-      const x = Math.round(e.clientX - rect.left);
-      const y = Math.round(e.clientY - rect.top);
-      const stroke = document.getElementById('strokeColor').value;
-      const fill = document.getElementById('fillColor').value;
+      const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+      const x = Math.round((e.clientX - rect.left) / zoom);
+      const y = Math.round((e.clientY - rect.top) / zoom);
 
-      const el = document.createElement('div');
-      el.className = 'item';
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
+      const newItem = {
+        id: Date.now() + Math.random(),
+        type: currentTool,
+        x, y,
+        z: getActiveItems().length + 3,
+        layer: state.activeLayer,
+        stroke: document.getElementById('strokeColor').value,
+        fill: document.getElementById('fillColor').value,
+        font: document.getElementById('fontFamily').value,
+        size: parseInt(document.getElementById('fontSize').value, 10) || 16,
+        align: document.getElementById('textAlign').value,
+        text: currentTool === 'text' ? 'मजकूर येथे लिहा' : 'Frame'
+      };
 
-      if (currentTool === 'text') {
-        el.classList.add('text-item');
-        el.textContent = 'मजकूर येथे लिहा';
-        el.style.color = stroke;
-        el.style.fontFamily = document.getElementById('fontFamily').value;
-        el.style.fontSize = document.getElementById('fontSize').value + 'px';
-      } else if (currentTool === 'rect') {
-        el.classList.add('rect-item');
-        el.style.border = `2px solid ${stroke}`;
-        el.style.background = fill;
-      } else if (currentTool === 'ellipse') {
-        el.classList.add('ellipse-item');
-        el.style.border = `2px solid ${stroke}`;
-        el.style.background = fill;
-      } else if (currentTool === 'line') {
-        el.classList.add('line-item');
-        el.style.background = stroke;
-      }
+      getActiveItems().push(newItem);
+      renderPage();
+      const createdDom = page.querySelector(`.item[data-id="${newItem.id}"]`);
+      if (createdDom) selectDomItem(createdDom, newItem);
 
-      page.appendChild(el);
-      makeDraggable(el);
-      selectItem(el);
-
-      // Switch back to pointer after creating
       document.querySelector('.tool-btn[data-tool="pointer"]').click();
     });
 
     function applyFormat() {
-      if (!selectedItem) return;
-      const stroke = document.getElementById('strokeColor').value;
-      const fill = document.getElementById('fillColor').value;
-      const font = document.getElementById('fontFamily').value;
-      const size = document.getElementById('fontSize').value + 'px';
-
-      if (selectedItem.classList.contains('text-item')) {
-        selectedItem.style.color = stroke;
-        selectedItem.style.fontFamily = font;
-        selectedItem.style.fontSize = size;
-      } else if (selectedItem.classList.contains('line-item')) {
-        selectedItem.style.background = stroke;
-      } else {
-        selectedItem.style.borderColor = stroke;
-        selectedItem.style.background = fill;
-      }
+      if (!selectedEl || selectedEl.item.locked) return;
+      const it = selectedEl.item;
+      it.stroke = document.getElementById('strokeColor').value;
+      it.fill = document.getElementById('fillColor').value;
+      it.font = document.getElementById('fontFamily').value;
+      it.size = parseInt(document.getElementById('fontSize').value, 10) || 16;
+      it.align = document.getElementById('textAlign').value;
+      renderPage();
     }
 
     function toggleBold() {
-      if (!selectedItem || !selectedItem.classList.contains('text-item')) return;
-      selectedItem.style.fontWeight = selectedItem.style.fontWeight === 'bold' ? 'normal' : 'bold';
+      if (!selectedEl || selectedEl.item.type !== 'text') return;
+      selectedEl.item.bold = !selectedEl.item.bold;
+      renderPage();
+    }
+    function toggleItalic() {
+      if (!selectedEl || selectedEl.item.type !== 'text') return;
+      selectedEl.item.italic = !selectedEl.item.italic;
+      renderPage();
+    }
+    function toggleUnderline() {
+      if (!selectedEl || selectedEl.item.type !== 'text') return;
+      selectedEl.item.underline = !selectedEl.item.underline;
+      renderPage();
     }
 
-    function toggleItalic() {
-      if (!selectedItem || !selectedItem.classList.contains('text-item')) return;
-      selectedItem.style.fontStyle = selectedItem.style.fontStyle === 'italic' ? 'normal' : 'italic';
+    function arrangeItem(dir) {
+      if (!selectedEl) return;
+      const items = getActiveItems();
+      const maxZ = Math.max(3, ...items.map(i => i.z || 3));
+      const minZ = Math.min(3, ...items.map(i => i.z || 3));
+      selectedEl.item.z = dir === 'front' ? maxZ + 1 : minZ;
+      renderPage();
+    }
+
+    function toggleLock() {
+      if (!selectedEl) return;
+      selectedEl.item.locked = !selectedEl.item.locked;
+      renderPage();
     }
 
     function deleteSelected() {
-      if (selectedItem) {
-        selectedItem.remove();
-        selectedItem = null;
+      if (!selectedEl) return;
+      const arr = getActiveItems();
+      const idx = arr.findIndex(i => i.id === selectedEl.item.id);
+      if (idx > -1) arr.splice(idx, 1);
+      selectedEl = null;
+      renderPage();
+    }
+
+    function addPage() {
+      state.pages.push([]);
+      state.currentPage = state.pages.length - 1;
+      state.isMaster = false;
+      renderPage();
+    }
+
+    function removeCurrentPage() {
+      if (state.isMaster || state.pages.length <= 1) return;
+      state.pages.splice(state.currentPage, 1);
+      state.currentPage = Math.max(0, state.currentPage - 1);
+      renderPage();
+    }
+
+    function switchToMaster() {
+      state.isMaster = !state.isMaster;
+      renderPage();
+    }
+
+    function renderPageTabs() {
+      const wrap = document.getElementById('pageTabs');
+      wrap.innerHTML = '';
+      state.pages.forEach((_, i) => {
+        const b = document.createElement('button');
+        b.className = 'page-tab' + (!state.isMaster && state.currentPage === i ? ' active' : '');
+        b.textContent = i + 1;
+        b.onclick = () => { state.isMaster = false; state.currentPage = i; renderPage(); };
+        wrap.appendChild(b);
+      });
+    }
+
+    function openColumnGuide() {
+      const c = prompt('Columns संख्या टाका (1 ते 6):', state.columns);
+      const num = parseInt(c, 10);
+      if (num >= 1 && num <= 6) {
+        state.columns = num;
+        renderPage();
       }
     }
 
-    function clearPage() {
-      page.querySelectorAll('.item').forEach(n => n.remove());
-      selectedItem = null;
+    function setZoom(val) {
+      document.getElementById('pageStage').style.transform = `scale(${val})`;
     }
 
-    function openDocSetup() {
-      document.getElementById('docModal').style.display = 'flex';
-    }
-    function closeDocSetup() {
-      document.getElementById('docModal').style.display = 'none';
-    }
+    function openDocSetup() { document.getElementById('docModal').style.display = 'flex'; }
+    function closeDocSetup() { document.getElementById('docModal').style.display = 'none'; }
     function presetSize() {
-      const val = document.getElementById('pageSizeSelect').value;
-      if (val === 'a4') {
-        document.getElementById('docWidth').value = 595;
-        document.getElementById('docHeight').value = 842;
-      } else {
-        document.getElementById('docWidth').value = 612;
-        document.getElementById('docHeight').value = 792;
-      }
+      const v = document.getElementById('pageSizeSelect').value;
+      document.getElementById('docWidth').value = v === 'a4' ? 595 : 612;
+      document.getElementById('docHeight').value = v === 'a4' ? 842 : 792;
     }
     function applyDocSetup() {
-      const w = parseInt(document.getElementById('docWidth').value, 10) || 595;
-      const h = parseInt(document.getElementById('docHeight').value, 10) || 842;
-      const m = parseInt(document.getElementById('docMargin').value, 10) || 0;
-      page.style.width = w + 'px';
-      page.style.height = h + 'px';
-      updateMargins(m);
+      state.width = parseInt(document.getElementById('docWidth').value, 10) || 595;
+      state.height = parseInt(document.getElementById('docHeight').value, 10) || 842;
+      state.margin = parseInt(document.getElementById('docMargin').value, 10) || 0;
       closeDocSetup();
+      renderPage();
     }
+
+    function saveJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'pagemaker7-project.json';
+      a.click();
+    }
+
+    function loadJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          Object.assign(state, JSON.parse(reader.result));
+          renderPage();
+        } catch { alert('Invalid JSON file'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function toggleSideDock() {
+      const dock = document.getElementById('sideDock');
+      dock.style.display = dock.style.display === 'none' ? 'flex' : 'none';
+    }
+
+    function switchDock(tab, btn) {
+      activeDockTab = tab;
+      document.querySelectorAll('.dock-tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderDock();
+    }
+
+    function renderDock() {
+      const body = document.getElementById('dockBody');
+      if (activeDockTab === 'layers') {
+        const textItems = getActiveItems().filter(i => i.type === 'text');
+        body.innerHTML = `
+          <div class="guide-card">
+            <h4>Layers (${state.activeLayer})</h4>
+            ${state.layers.map(l => `
+              <div class="layer-row">
+                <span>${l}</span>
+                <button onclick="state.activeLayer='${l}'; renderDock();">${state.activeLayer === l ? 'Active' : 'Select'}</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="guide-card">
+            <h4>Table of Contents / Text Blocks</h4>
+            ${textItems.length ? textItems.map((t, i) => `<div>• ${t.text.slice(0, 32)} (Page ${state.currentPage + 1})</div>`).join('') : '<div>कोणताही मजकूर नाही.</div>'}
+          </div>
+        `;
+      } else if (activeDockTab === 'guide') {
+        body.innerHTML = `
+          <div class="guide-card">
+            <h4>Adobe PageMaker 7.0 परिचय</h4>
+            <p>डेस्कटॉप पब्लिशिंग (DTP) प्रोग्राम—डॉक्युमेंट, न्यूजपेपर, पुस्तक तयार करण्यासाठी[span_47](start_span)[span_47](end_span). मुख्य भाग: Title bar, Tool palette, Control palette[span_48](start_span)[span_48](end_span).</p>
+          </div>
+          <div class="guide-card">
+            <h4>Document Setup व Page Layout</h4>
+            <p>Page size (A4, Letter), Tall/Wide orientation, Double-sided/Facing pages, Margins, Insert/Remove/Sort pages, Column Guides व Autoflow[span_49](start_span)[span_49](end_span)[span_50](start_span)[span_50](end_span)[span_51](start_span)[span_51](end_span)[span_52](start_span)[span_52](end_span).</p>
+          </div>
+          <div class="guide-card">
+            <h4>Text, Styles, TOC & Index</h4>
+            <p>Font, Size, Leading, Bold/Italic/Underline, Alignment, Define Styles, Create TOC आणि Create Index[span_53](start_span)[span_53](end_span)[span_54](start_span)[span_54](end_span)[span_55](start_span)[span_55](end_span)[span_56](start_span)[span_56](end_span)[span_57](start_span)[span_57](end_span)[span_58](start_span)[span_58](end_span)[span_59](start_span)[span_59](end_span)[span_60](start_span)[span_60](end_span).</p>
+          </div>
+          <div class="guide-card">
+            <h4>Objects, Frame, Text Wrap & Master Page</h4>
+            <p>Line, Rectangle, Ellipse, Polygon, Rounded Corners, Fill/Stroke, Attach/Separate Frame, Arrange, Group, Lock, Mask/Unmask, Text Wrap, Layers आणि Master Page (L/R)[span_61](start_span)[span_61](end_span)[span_62](start_span)[span_62](end_span)[span_63](start_span)[span_63](end_span)[span_64](start_span)[span_64](end_span)[span_65](start_span)[span_65](end_span)[span_66](start_span)[span_66](end_span)[span_67](start_span)[span_67](end_span)[span_68](start_span)[span_68](end_span)[span_69](start_span)[span_69](end_span)[span_70](start_span)[span_70](end_span)[span_71](start_span)[span_71](end_span).</p>
+          </div>
+        `;
+      } else {
+        body.innerHTML = `
+          <div class="guide-card">
+            <h4>PDF मधील महत्त्वाचे Shortcuts</h4>
+            <table>
+              <tr><th>Key</th><th>Function</th></tr>
+              <tr><td>Ctrl + N / O / S / P</td><td>New / Open / Save / Print[span_72](start_span)[span_72](end_span)</td></tr>
+              <tr><td>Ctrl + Z / X / C / V</td><td>Undo / Cut / Copy / Paste[span_73](start_span)[span_73](end_span)[span_74](start_span)[span_74](end_span)</td></tr>
+              <tr><td>Ctrl + G / Shift+Ctrl+G</td><td>Group / Ungroup[span_75](start_span)[span_75](end_span)</td></tr>
+              <tr><td>Ctrl + L / Ctrl+Alt+L</td><td>Lock / Unlock[span_76](start_span)[span_76](end_span)</td></tr>
+              <tr><td>Ctrl + 6 / Ctrl+Shift+6</td><td>Mask / Unmask[span_77](start_span)[span_77](end_span)</td></tr>
+              <tr><td>Ctrl + 8 / Ctrl+Shift+8</td><td>Layers / Master Pages[span_78](start_span)[span_78](end_span)</td></tr>
+              <tr><td>Ctrl + 0 / 1 / 5 / 7 / 2</td><td>Fit / 100% / 50% / 75% / 200%[span_79](start_span)[span_79](end_span)[span_80](start_span)[span_80](end_span)</td></tr>
+            </table>
+          </div>
+        `;
+      }
+    }
+
+    renderPage();
   </script>
 </body>
 </html>
