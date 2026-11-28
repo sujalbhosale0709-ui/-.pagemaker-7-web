@@ -380,11 +380,13 @@
     </div>
   </div>
 
-  <!-- Bottom Page Bar (Blank Main Page + Side-by-Side Uploaded/Saved File Folders) -->
+  <!-- Bottom Page Bar (L & R Master + L: ON/OFF & R: ON/OFF + Blank Main Page + Side-by-Side Folders) -->
   <div class="page-bar">
     <div class="master-pair">
-      <button class="pm-page-icon master-icon" id="btnMasterL" onclick="switchToMaster()" title="Left Master Page">L</button>
-      <button class="pm-page-icon master-icon" id="btnMasterR" onclick="switchToMaster()" title="Right Master Page">R</button>
+      <button class="pm-page-icon master-icon" id="btnMasterL" onclick="switchToMaster('L')" title="Left Master Page (L) उघडा">L</button>
+      <button class="pm-page-icon master-icon" id="btnMasterR" onclick="switchToMaster('R')" title="Right Master Page (R) उघडा">R</button>
+      <button class="master-toggle-btn" id="btnToggleMasterL" onclick="togglePageMaster('L')" title="सध्याच्या पानावर L मास्टर चालू/बंद करा">L: OFF</button>
+      <button class="master-toggle-btn" id="btnToggleMasterR" onclick="togglePageMaster('R')" title="सध्याच्या पानावर R मास्टर चालू/बंद करा">R: OFF</button>
     </div>
     <button class="page-nav-btn" onclick="prevPage()">◀</button>
     <div class="page-tabs-scroll" id="pageTabs"></div>
