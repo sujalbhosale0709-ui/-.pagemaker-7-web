@@ -1368,7 +1368,24 @@ function openAlignObjectsModal() {
   showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.x=state.marginInside;});closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>{if(!i.locked)i.y=state.marginTop;});closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
 }
 function openPreferences() { showModal(`<h3>Preferences</h3><p>1/16" Rulers | Snap: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
-function openPrintModal() { showModal(`<h3>Print Document</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`); }
+
+/* Clean Print / PDF Trigger: Clears selection outlines & opens print/PDF preview */
+function triggerCleanPrintPreview() {
+  savedSnapshot = JSON.stringify(state);
+  persistLocal();
+  if (document.activeElement && document.activeElement.isContentEditable) {
+    document.activeElement.blur();
+  }
+  selectedIds = [];
+  selectedEl = null;
+  renderPage();
+  setTimeout(() => { window.print(); }, 180);
+}
+
+function openPrintModal() {
+  showModal(`<h3>Print / Save as PDF</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length}) — Clean Text Only</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();triggerCleanPrintPreview();">Open PDF / Print</button></div>`);
+}
+
 function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text&&!i.locked)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`); }
 function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Touch & Desktop Publishing Web Studio.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
@@ -1392,22 +1409,20 @@ function toggleStoryView() {
   }
 }
 
-/* Save / Open / Revert / Close */
+/* Save & Save As: Clean PDF / Print Preview without raw code or margin/box borders */
 function saveJSON() {
-  savedSnapshot = JSON.stringify(state);
-  persistLocal();
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([savedSnapshot], { type: 'application/json' }));
-  a.download = 'publication.pmd.json'; a.click();
+  triggerCleanPrintPreview();
 }
+
 function saveAsJSON() {
-  const n = prompt('File name:', 'Untitled-1') || 'Untitled-1';
-  state.recentFiles.unshift(n + '.pmd');
-  document.getElementById('docTitleText').textContent = `Adobe PageMaker 7.0 - [${n}.pmd]`;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-  a.download = n + '.pmd.json'; a.click();
+  const n = (prompt('File name:', 'Untitled-1') || 'Untitled-1').trim();
+  const cleanName = n.replace(/\.pmd(\.json)?$/i, '') || 'Untitled-1';
+  state.recentFiles.unshift(cleanName + '.pmd');
+  document.title = `${cleanName} - Adobe PageMaker 7.0`;
+  document.getElementById('docTitleText').textContent = `Adobe PageMaker 7.0 - [${cleanName}.pmd]`;
+  triggerCleanPrintPreview();
 }
+
 function loadJSON(e) {
   const f = e.target.files[0]; if (!f) return;
   state.recentFiles.unshift(f.name);
@@ -1502,7 +1517,7 @@ function renderDock() {
       </div>
     `;
   } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>पानावरील कोपऱ्यातील पेज नंबर स्क्रीन व PDF मधून बंद केले आहेत.</p></div>`;
+    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>Save, Save As आणि Print वर गुलाबी मार्जिन व टेक्स्ट बॉक्सच्या चौकटी न येता फक्त लिहिलेला मजकूर येतो.</p></div>`;
   } else {
     body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
