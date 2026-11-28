@@ -67,6 +67,76 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
+/* =========================================================
+   A-TO-Z SHAPES LIBRARY (PageMaker 7.0 + MS Word + Symbols)
+   ========================================================= */
+const ALL_SHAPES_CATALOG = [
+  // Basic & PM7
+  { id: 'rect', name: 'Rectangle', cat: 'Basic', svg: '<rect x="6" y="14" width="88" height="72" />' },
+  { id: 'roundRect', name: 'Rounded Box', cat: 'Basic', svg: '<rect x="6" y="14" width="88" height="72" rx="16" ry="16" />' },
+  { id: 'oval', name: 'Oval / Circle', cat: 'Basic', svg: '<ellipse cx="50" cy="50" rx="44" ry="38" />' },
+  { id: 'triangle', name: 'Triangle', cat: 'Basic', svg: '<polygon points="50,8 94,90 6,90" />' },
+  { id: 'rightTriangle', name: 'Right Triangle', cat: 'Basic', svg: '<polygon points="10,10 10,90 92,90" />' },
+  { id: 'diamond', name: 'Diamond', cat: 'Basic', svg: '<polygon points="50,6 94,50 50,94 6,50" />' },
+  { id: 'pentagon', name: 'Pentagon', cat: 'Basic', svg: '<polygon points="50,6 95,38 78,92 22,92 5,38" />' },
+  { id: 'hexagon', name: 'Hexagon', cat: 'Basic', svg: '<polygon points="26,8 74,8 96,50 74,92 26,92 4,50" />' },
+  { id: 'heptagon', name: 'Heptagon', cat: 'Basic', svg: '<polygon points="50,6 86,23 95,62 70,93 30,93 5,62 14,23" />' },
+  { id: 'octagon', name: 'Octagon', cat: 'Basic', svg: '<polygon points="30,6 70,6 94,30 94,70 70,94 30,94 6,70 6,30" />' },
+  { id: 'parallelogram', name: 'Parallelogram', cat: 'Basic', svg: '<polygon points="24,14 94,14 76,86 6,86" />' },
+  { id: 'trapezoid', name: 'Trapezoid', cat: 'Basic', svg: '<polygon points="24,14 76,14 94,86 6,86" />' },
+  { id: 'cross', name: 'Cross (+)', cat: 'Basic', svg: '<polygon points="36,6 64,6 64,36 94,36 94,64 64,64 64,94 36,94 36,64 6,64 6,36 36,36" />' },
+  { id: 'frame', name: 'Hollow Frame', cat: 'Basic', svg: '<path fill-rule="evenodd" d="M6,10 H94 V90 H6 Z M20,24 V76 H80 V24 Z" />' },
+  { id: 'donut', name: 'Ring / Donut', cat: 'Basic', svg: '<path fill-rule="evenodd" d="M50,6 A44,44 0 1,0 50,94 A44,44 0 1,0 50,6 Z M50,24 A26,26 0 1,1 50,76 A26,26 0 1,1 50,24 Z" />' },
+  { id: 'semicircle', name: 'Semi-Circle', cat: 'Basic', svg: '<path d="M6,72 A44,44 0 0,1 94,72 Z" />' },
+  { id: 'crescent', name: 'Moon Crescent', cat: 'Basic', svg: '<path d="M66,10 A42,42 0 1,0 66,90 A32,38 0 1,1 66,10 Z" />' },
+  { id: 'heart', name: 'Heart', cat: 'Basic', svg: '<path d="M50,88 C20,66 6,48 6,30 A20,20 0 0,1 50,24 A20,20 0 0,1 94,30 C94,48 80,66 50,88 Z" />' },
+  { id: 'lightning', name: 'Lightning Bolt', cat: 'Basic', svg: '<polygon points="44,6 14,54 44,54 32,94 86,42 54,42 70,6" />' },
+  { id: 'cloud', name: 'Cloud', cat: 'Basic', svg: '<path d="M26,78 H76 A18,18 0 0,0 78,42 A24,24 0 0,0 32,36 A20,20 0 0,0 26,78 Z" />' },
+  { id: 'teardrop', name: 'Teardrop', cat: 'Basic', svg: '<path d="M50,8 C50,8 86,46 86,66 A36,30 0 1,1 14,66 C14,46 50,8 50,8 Z" />' },
+  { id: 'shield', name: 'Shield Badge', cat: 'Basic', svg: '<path d="M12,10 H88 V46 C88,72 50,92 50,92 C50,92 12,72 12,46 Z" />' },
+  { id: 'cylinder', name: 'Cylinder / DB', cat: 'Basic', svg: '<path d="M12,22 A38,12 0 1,0 88,22 A38,12 0 1,0 12,22 V78 A38,12 0 0,0 88,78 V22" />' },
+
+  // Arrows
+  { id: 'arrowRight', name: 'Right Arrow', cat: 'Arrows', svg: '<polygon points="6,32 58,32 58,14 94,50 58,86 58,68 6,68" />' },
+  { id: 'arrowLeft', name: 'Left Arrow', cat: 'Arrows', svg: '<polygon points="94,32 42,32 42,14 6,50 42,86 42,68 94,68" />' },
+  { id: 'arrowUp', name: 'Up Arrow', cat: 'Arrows', svg: '<polygon points="32,94 32,42 14,42 50,6 86,42 68,42 68,94" />' },
+  { id: 'arrowDown', name: 'Down Arrow', cat: 'Arrows', svg: '<polygon points="32,6 32,58 14,58 50,94 86,58 68,58 68,6" />' },
+  { id: 'arrowLR', name: 'Left-Right Arrow', cat: 'Arrows', svg: '<polygon points="6,50 28,22 28,38 72,38 72,22 94,50 72,78 72,62 28,62 28,78" />' },
+  { id: 'arrowUD', name: 'Up-Down Arrow', cat: 'Arrows', svg: '<polygon points="50,6 78,28 62,28 62,72 78,72 50,94 22,72 38,72 38,28 22,28" />' },
+  { id: 'arrow4Way', name: '4-Way Arrow', cat: 'Arrows', svg: '<polygon points="50,4 66,20 57,20 57,43 80,43 80,34 96,50 80,66 80,57 57,57 57,80 66,80 50,96 34,80 43,80 43,57 20,57 20,66 4,50 20,34 20,43 43,43 43,20 34,20" />' },
+  { id: 'chevronRight', name: 'Chevron Arrow', cat: 'Arrows', svg: '<polygon points="8,16 66,16 92,50 66,84 8,84 34,50" />' },
+  { id: 'pentagonArrow', name: 'Home Plate Arrow', cat: 'Arrows', svg: '<polygon points="6,16 68,16 94,50 68,84 6,84" />' },
+  { id: 'notchedArrow', name: 'Notched Arrow', cat: 'Arrows', svg: '<polygon points="6,30 60,30 60,14 94,50 60,86 60,70 6,70 20,50" />' },
+
+  // Stars & Banners
+  { id: 'star4', name: '4-Point Star', cat: 'Stars', svg: '<polygon points="50,4 62,38 96,50 62,62 50,96 38,62 4,50 38,38" />' },
+  { id: 'star5', name: '5-Point Star', cat: 'Stars', svg: '<polygon points="50,6 61,36 94,36 67,56 77,90 50,70 23,90 33,56 6,36 39,36" />' },
+  { id: 'star6', name: '6-Point Star', cat: 'Stars', svg: '<polygon points="50,4 63,28 90,28 76,50 90,72 63,72 50,96 37,72 10,72 24,50 10,28 37,28" />' },
+  { id: 'star8', name: '8-Point Star', cat: 'Stars', svg: '<polygon points="50,4 61,24 83,17 76,39 96,50 76,61 83,83 61,76 50,96 39,76 17,83 24,61 4,50 24,39 17,17 39,24" />' },
+  { id: 'starburst12', name: '12-Point Burst', cat: 'Stars', svg: '<polygon points="50,4 58,22 73,10 71,29 90,27 78,42 96,50 78,58 90,73 71,71 73,90 58,78 50,96 42,78 27,90 29,71 10,73 22,58 4,50 22,42 10,27 29,29 27,10 42,22" />' },
+  { id: 'ribbonBanner', name: 'Ribbon Banner', cat: 'Stars', svg: '<polygon points="4,28 20,28 20,16 80,16 80,28 96,28 86,52 96,76 74,76 74,64 26,64 26,76 4,76 14,52" />' },
+  { id: 'scrollBanner', name: 'Horizontal Scroll', cat: 'Stars', svg: '<path d="M16,14 H88 A8,8 0 0,1 88,30 H84 V78 A8,8 0 0,1 68,78 H12 A8,8 0 0,1 12,62 H16 Z" />' },
+  { id: 'waveBanner', name: 'Wave Banner', cat: 'Stars', svg: '<path d="M6,24 Q28,8 50,24 T94,24 V76 Q72,92 50,76 T6,76 Z" />' },
+  { id: 'crown', name: 'Crown', cat: 'Stars', svg: '<polygon points="8,82 8,28 30,52 50,18 70,52 92,28 92,82" />' },
+
+  // Callouts & Symbols
+  { id: 'calloutRect', name: 'Speech Box', cat: 'Callouts', svg: '<polygon points="6,10 94,10 94,68 44,68 24,90 28,68 6,68" />' },
+  { id: 'calloutOval', name: 'Speech Oval', cat: 'Callouts', svg: '<path d="M50,10 A44,30 0 1,1 26,65 L14,88 L38,68 A44,30 0 0,1 50,10 Z" />' },
+  { id: 'calloutCloud', name: 'Thought Bubble', cat: 'Callouts', svg: '<path d="M26,66 H76 A16,16 0 0,0 78,34 A22,22 0 0,0 34,28 A18,18 0 0,0 26,66 Z" /><circle cx="24" cy="78" r="5" /><circle cx="15" cy="88" r="3" />' },
+  { id: 'checkMark', name: 'Check Mark (✔)', cat: 'Callouts', svg: '<polygon points="10,54 22,42 40,60 78,18 90,30 40,84" />' },
+  { id: 'xMark', name: 'Cross Mark (✖)', cat: 'Callouts', svg: '<polygon points="18,10 50,42 82,10 90,18 58,50 90,82 82,90 50,58 18,90 10,82 42,50 10,18" />' },
+  { id: 'locationPin', name: 'Location Pin', cat: 'Callouts', svg: '<path d="M50,6 A30,30 0 0,1 80,36 C80,58 50,94 50,94 C50,94 20,58 20,36 A30,30 0 0,1 50,6 Z" /><circle cx="50" cy="36" r="10" />' },
+  { id: 'plusMath', name: 'Plus Sign (+)', cat: 'Callouts', svg: '<polygon points="40,12 60,12 60,40 88,40 88,60 60,60 60,88 40,88 40,60 12,60 12,40 40,40" />' },
+  { id: 'minusMath', name: 'Minus Sign (−)', cat: 'Callouts', svg: '<rect x="12" y="40" width="76" height="20" />' }
+];
+
+const DECORATIVE_BORDERS = [
+  { id: 'doubleClassic', name: 'Double Classic Line', svg: '<rect x="3" y="3" width="94" height="94" fill="none" stroke-width="2.5" /><rect x="8" y="8" width="84" height="84" fill="none" stroke-width="1" />' },
+  { id: 'cornerOrnament', name: 'Wedding Corner Frame', svg: '<rect x="4" y="4" width="92" height="92" fill="none" stroke-width="1.5" /><path d="M4,20 H20 V4 M80,4 V20 H96 M4,80 H20 V96 M80,96 V80 H96" fill="none" stroke-width="2.2" />' },
+  { id: 'dashedRoyal', name: 'Dashed Certificate', svg: '<rect x="4" y="4" width="92" height="92" fill="none" stroke-width="2" stroke-dasharray="6,3" /><rect x="9" y="9" width="82" height="82" fill="none" stroke-width="1" />' },
+  { id: 'thickTriple', name: 'Thick & Thin Triple', svg: '<rect x="2" y="2" width="96" height="96" fill="none" stroke-width="3" /><rect x="7" y="7" width="86" height="86" fill="none" stroke-width="1" /><rect x="11" y="11" width="78" height="78" fill="none" stroke-width="1" />' }
+];
+
 function syncMasterButtons() {
   const active = !!state.isMaster;
   const lBtn = document.getElementById('btnMasterL');
@@ -102,10 +172,22 @@ function toggleMultiSelectMode() {
 
 function editSelectedTextNow() {
   if (!selectedEl || selectedEl.item.locked) return;
+  if (selectedEl.item.type === 'customShape' || selectedEl.item.type === 'borderFrame') {
+    editShapeTextNow();
+    return;
+  }
   const isTextOrFrame = selectedEl.item.type === 'text' || selectedEl.item.type.endsWith('Frame') || selectedEl.item.isFrame;
   if (!isTextOrFrame) return;
   selectedEl.el.contentEditable = 'true';
   selectedEl.el.focus();
+}
+
+function editShapeTextNow() {
+  if (!selectedEl || selectedEl.item.locked) return;
+  const inner = selectedEl.el.querySelector('.shape-inner-text');
+  if (!inner) return;
+  inner.contentEditable = 'true';
+  inner.focus();
 }
 
 function persistLocal() {
@@ -289,33 +371,274 @@ function makePolygonClip(sides = 6, inset = 0) {
   return `polygon(${pts.join(', ')})`;
 }
 
+/* =========================================================
+   SHAPES GALLERY (A to Z) & DECORATIVE BORDERS MODALS
+   ========================================================= */
+let activeShapeCat = 'All';
+
+function openShapesGallery(cat = 'All') {
+  activeShapeCat = cat;
+  const cats = ['All', 'Basic', 'Arrows', 'Stars', 'Callouts'];
+  const filtered = cat === 'All' ? ALL_SHAPES_CATALOG : ALL_SHAPES_CATALOG.filter(s => s.cat === cat);
+
+  const catButtons = cats.map(c =>
+    `<button class="${c === cat ? 'active' : ''}" onclick="openShapesGallery('${c}')">${c}</button>`
+  ).join('');
+
+  const cardsHtml = filtered.map(sh => `
+    <div class="shape-card" onclick="insertCustomShape('${sh.id}')">
+      <svg viewBox="0 0 100 100" fill="#ffffff" stroke="#000000" stroke-width="4">${sh.svg}</svg>
+      <span>${sh.name}</span>
+    </div>
+  `).join('');
+
+  showModal(`
+    <h3>Shapes Gallery (A to Z — टच करा)</h3>
+    <div class="cat-tabs">${catButtons}</div>
+    <div class="shapes-grid">${cardsHtml}</div>
+    <div class="modal-actions"><button onclick="closeModal()">Close</button></div>
+  `);
+}
+
+function insertCustomShape(shapeId) {
+  const def = ALL_SHAPES_CATALOG.find(s => s.id === shapeId);
+  if (!def) return;
+  pushUndo();
+  const obj = {
+    id: Date.now() + Math.random(),
+    type: 'customShape',
+    shapeId: def.id,
+    svgMarkup: def.svg,
+    text: '',
+    x: state.marginInside + 40,
+    y: state.marginTop + 40,
+    w: 140,
+    h: 110,
+    stroke: state.activeStroke || '#000000',
+    fill: state.activeFill || '#ffffff',
+    strokeWidth: 2,
+    z: getActiveItems().length + 3,
+    layer: state.activeLayer
+  };
+  getActiveItems().push(obj);
+  selectedIds = [obj.id];
+  switchActiveTool('pointer');
+  closeModal();
+  renderPage();
+}
+
+function openBorderFramesModal() {
+  const cardsHtml = DECORATIVE_BORDERS.map(b => `
+    <div class="shape-card" onclick="insertPageBorderFrame('${b.id}')">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" stroke="#000000">${b.svg}</svg>
+      <span>${b.name}</span>
+    </div>
+  `).join('');
+
+  showModal(`
+    <h3>Decorative Page Borders & Frames</h3>
+    <p style="margin:0 0 6px;font-size:11px;color:#444;">बॉर्डर निवडताच ती गुलाबी मार्जिनमध्ये फिट होईल व मजकुराच्या मागे राहील.</p>
+    <div class="shapes-grid">${cardsHtml}</div>
+    <div class="modal-actions"><button onclick="closeModal()">Close</button></div>
+  `);
+}
+
+function insertPageBorderFrame(borderId) {
+  const def = DECORATIVE_BORDERS.find(b => b.id === borderId);
+  if (!def) return;
+  pushUndo();
+  const box = getEffectivePageBox();
+  const obj = {
+    id: Date.now() + Math.random(),
+    type: 'borderFrame',
+    borderId: def.id,
+    svgMarkup: def.svg,
+    text: '',
+    x: box.x,
+    y: box.y,
+    w: box.w,
+    h: box.h,
+    stroke: state.activeStroke || '#000000',
+    fill: 'none',
+    strokeWidth: 2,
+    z: 2,
+    layer: state.activeLayer
+  };
+  getActiveItems().push(obj);
+  selectedIds = [obj.id];
+  switchActiveTool('pointer');
+  closeModal();
+  renderPage();
+}
+
+/* =========================================================
+   वंशावळ (FAMILY TREE / BRANCHING CONNECTOR) BUILDER & LOGIC
+   ========================================================= */
+function openTreeBuilderModal(isEditing = false) {
+  const existing = (isEditing && selectedEl && selectedEl.item.type === 'familyTree') ? selectedEl.item : null;
+  const topVal = existing ? existing.topBranches : 1;
+  const botVal = existing ? existing.botBranches : 2;
+  const stubVal = existing ? existing.stubHeight : 34;
+  const thickVal = existing ? (existing.strokeWidth || 2) : 2;
+
+  showModal(`
+    <h3>🌳 वंशावळ (Family Tree) Connector</h3>
+    <div class="modal-row">
+      <span>वर किती टोके / उभ्या रेषा (Top):</span>
+      <input id="ftTopCount" type="number" min="0" max="10" value="${topVal}" style="width:65px">
+    </div>
+    <div class="modal-row">
+      <span>खाली किती टोके / उभ्या रेषा (Bottom):</span>
+      <input id="ftBotCount" type="number" min="1" max="12" value="${botVal}" style="width:65px">
+    </div>
+    <div class="modal-row">
+      <span>वरच्या व खालच्या टोकांची उंची (Stub Height):</span>
+      <input id="ftStubH" type="number" min="14" max="120" value="${stubVal}" style="width:65px">
+    </div>
+    <div class="modal-row">
+      <span>रेषेची जाडी (Line Thickness px):</span>
+      <input id="ftThick" type="number" min="1" max="6" value="${thickVal}" style="width:65px">
+    </div>
+    <div class="modal-actions">
+      <button onclick="closeModal()">Cancel</button>
+      <button onclick="saveFamilyTreeConnector(${existing ? 'true' : 'false'})">${existing ? 'Update वंशावळ' : 'Insert वंशावळ'}</button>
+    </div>
+  `);
+}
+
+function saveFamilyTreeConnector(isUpdate) {
+  const topBranches = Math.max(0, Math.min(10, parseInt(document.getElementById('ftTopCount').value, 10) || 0));
+  const botBranches = Math.max(1, Math.min(12, parseInt(document.getElementById('ftBotCount').value, 10) || 2));
+  const stubHeight = Math.max(14, Math.min(120, parseInt(document.getElementById('ftStubH').value, 10) || 34));
+  const strokeWidth = Math.max(1, Math.min(6, parseInt(document.getElementById('ftThick').value, 10) || 2));
+
+  pushUndo();
+  if (isUpdate && selectedEl && selectedEl.item.type === 'familyTree') {
+    const it = selectedEl.item;
+    it.topBranches = topBranches;
+    it.botBranches = botBranches;
+    it.stubHeight = stubHeight;
+    it.strokeWidth = strokeWidth;
+    it.h = Math.max(it.h, stubHeight * 2 + 12);
+  } else {
+    const defaultSpan = Math.max(130, Math.max(topBranches, botBranches) * 55);
+    const obj = {
+      id: Date.now() + Math.random(),
+      type: 'familyTree',
+      topBranches,
+      botBranches,
+      stubHeight,
+      strokeWidth,
+      leftSpan: defaultSpan,
+      rightSpan: defaultSpan,
+      x: state.marginInside + 40,
+      y: state.marginTop + 70,
+      w: defaultSpan * 2,
+      h: stubHeight * 2 + 12,
+      stroke: '#000000',
+      z: getActiveItems().length + 4,
+      layer: state.activeLayer
+    };
+    getActiveItems().push(obj);
+    selectedIds = [obj.id];
+  }
+  switchActiveTool('pointer');
+  closeModal();
+  renderPage();
+}
+
+function computeBranchXPositions(count, totalW) {
+  if (count <= 0) return [];
+  if (count === 1) return [Math.round(totalW / 2)];
+  const pad = 16;
+  const usable = Math.max(20, totalW - pad * 2);
+  const step = usable / (count - 1);
+  const arr = [];
+  for (let i = 0; i < count; i++) {
+    arr.push(Math.round(pad + i * step));
+  }
+  return arr;
+}
+
+function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
+  pushUndo();
+  const boxW = 110;
+  const boxH = 38;
+  const x = Math.max(4, Math.min(page.offsetWidth - boxW - 4, Math.round(tipXOnPage - boxW / 2)));
+  const y = isTop
+    ? Math.max(4, Math.round(tipYOnPage - boxH - 4))
+    : Math.min(page.offsetHeight - boxH - 4, Math.round(tipYOnPage + 4));
+
+  const txtObj = {
+    id: Date.now() + Math.random(),
+    type: 'text',
+    text: '',
+    align: 'center',
+    x,
+    y,
+    w: boxW,
+    h: boxH,
+    font: "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif",
+    size: 11,
+    leading: 13.5,
+    z: getActiveItems().length + 5,
+    layer: state.activeLayer
+  };
+  getActiveItems().push(txtObj);
+  selectedIds = [txtObj.id];
+  renderPage();
+
+  const dom = page.querySelector(`.item[data-id="${txtObj.id}"]`);
+  if (dom) {
+    dom.contentEditable = 'true';
+    dom.focus();
+  }
+}
+
 /* Long-Press Floating Box Toolbar (Context Menu) */
 function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
 
 function showContextMenuAt(x, y) {
   const cm = document.getElementById('contextMenu');
+  const treeBtn = document.getElementById('cmTreeConfigBtn');
+  const shapeTxtBtn = document.getElementById('cmEditShapeTextBtn');
+
   if (selectedEl && selectedEl.item) {
     const curW = selectedEl.item.w || selectedEl.el.offsetWidth || 150;
     const curH = selectedEl.item.h || selectedEl.el.offsetHeight || 48;
     document.getElementById('cmWidthInput').value = curW;
     document.getElementById('cmHeightInput').value = curH;
+
+    if (treeBtn) treeBtn.style.display = selectedEl.item.type === 'familyTree' ? 'flex' : 'none';
+    if (shapeTxtBtn) {
+      const isShape = selectedEl.item.type === 'customShape' || selectedEl.item.type === 'borderFrame';
+      shapeTxtBtn.style.display = isShape ? 'flex' : 'none';
+    }
   }
   cm.style.display = 'flex';
-  cm.style.left = Math.min(window.innerWidth - 245, Math.max(8, x)) + 'px';
-  cm.style.top = Math.min(window.innerHeight - 380, Math.max(8, y)) + 'px';
+  cm.style.left = Math.min(window.innerWidth - 250, Math.max(8, x)) + 'px';
+  cm.style.top = Math.min(window.innerHeight - 400, Math.max(8, y)) + 'px';
 }
 
 function nudgeBoxSize(dim, delta) {
   if (!selectedEl || selectedEl.item.locked) return;
   pushUndo();
-  const curW = selectedEl.item.w || selectedEl.el.offsetWidth || 150;
-  const curH = selectedEl.item.h || selectedEl.el.offsetHeight || 48;
+  const it = selectedEl.item;
+  const curW = it.w || selectedEl.el.offsetWidth || 150;
+  const curH = it.h || selectedEl.el.offsetHeight || 48;
   if (dim === 'w') {
-    selectedEl.item.w = Math.max(20, curW + delta);
-    document.getElementById('cmWidthInput').value = selectedEl.item.w;
+    it.w = Math.max(20, curW + delta);
+    if (it.type === 'familyTree') {
+      it.leftSpan = Math.round(it.w / 2);
+      it.rightSpan = it.w - it.leftSpan;
+    }
+    document.getElementById('cmWidthInput').value = it.w;
   } else {
-    selectedEl.item.h = Math.max(16, curH + delta);
-    document.getElementById('cmHeightInput').value = selectedEl.item.h;
+    it.h = Math.max(16, curH + delta);
+    if (it.type === 'familyTree') {
+      it.stubHeight = Math.max(12, Math.round((it.h - 10) / 2));
+    }
+    document.getElementById('cmHeightInput').value = it.h;
   }
   renderPage();
 }
@@ -325,8 +648,19 @@ function setBoxSizeDirect(dim, rawVal) {
   const val = parseInt(rawVal, 10);
   if (isNaN(val) || val < 16) return;
   pushUndo();
-  if (dim === 'w') selectedEl.item.w = val;
-  else selectedEl.item.h = val;
+  const it = selectedEl.item;
+  if (dim === 'w') {
+    it.w = val;
+    if (it.type === 'familyTree') {
+      it.leftSpan = Math.round(it.w / 2);
+      it.rightSpan = it.w - it.leftSpan;
+    }
+  } else {
+    it.h = val;
+    if (it.type === 'familyTree') {
+      it.stubHeight = Math.max(12, Math.round((it.h - 10) / 2));
+    }
+  }
   renderPage();
 }
 
@@ -354,6 +688,10 @@ function fitUnlockedItemsToCurrentPageMargin() {
       it.y = box.y;
       it.w = box.w;
       it.h = box.h;
+      if (it.type === 'familyTree') {
+        it.leftSpan = Math.round(box.w / 2);
+        it.rightSpan = box.w - it.leftSpan;
+      }
     });
   });
 }
@@ -366,6 +704,10 @@ function fitBoxToPageMargin() {
   selectedEl.item.y = box.y;
   selectedEl.item.w = box.w;
   selectedEl.item.h = box.h;
+  if (selectedEl.item.type === 'familyTree') {
+    selectedEl.item.leftSpan = Math.round(box.w / 2);
+    selectedEl.item.rightSpan = box.w - selectedEl.item.leftSpan;
+  }
   renderPage();
 }
 
@@ -495,7 +837,7 @@ function updateSelectionVisuals() {
     const active = selectedIds.includes(id);
     const item = getActiveItems().find(i => i.id === id);
     dom.classList.toggle('selected', active);
-    dom.querySelectorAll('.sel-handle, .windowshade-top, .windowshade-bot').forEach(h => h.remove());
+    dom.querySelectorAll('.sel-handle, .windowshade-top, .windowshade-bot, .tree-span-handle, .tree-stub-handle').forEach(h => h.remove());
     if (active && item) {
       if (!item.locked) {
         ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
@@ -505,17 +847,116 @@ function updateSelectionVisuals() {
           attach8HandleResize(h, dom, item);
           dom.appendChild(h);
         });
+
+        /* Special Independent Left/Right Span & Combined Stub Height Handles for Family Tree */
+        if (item.type === 'familyTree') {
+          const stubH = item.stubHeight || 34;
+          const leftH = document.createElement('div');
+          leftH.className = 'tree-span-handle';
+          leftH.style.left = '-8px';
+          leftH.style.top = (stubH - 7) + 'px';
+          leftH.title = 'सेंटरपासून डावी बाजू ओढा';
+          attachTreeSpanDrag(leftH, dom, item, 'left');
+          dom.appendChild(leftH);
+
+          const rightH = document.createElement('div');
+          rightH.className = 'tree-span-handle';
+          rightH.style.right = '-8px';
+          rightH.style.top = (stubH - 7) + 'px';
+          rightH.title = 'सेंटरपासून उजवी बाजू ओढा';
+          attachTreeSpanDrag(rightH, dom, item, 'right');
+          dom.appendChild(rightH);
+
+          const stubCtrl = document.createElement('div');
+          stubCtrl.className = 'tree-stub-handle';
+          stubCtrl.style.bottom = '-14px';
+          stubCtrl.textContent = '↕';
+          stubCtrl.title = 'वरच्या व खालच्या टोकांची उंची एकत्र कमी-जास्त करा';
+          attachTreeStubDrag(stubCtrl, dom, item);
+          dom.appendChild(stubCtrl);
+        }
       }
-      const ws1 = document.createElement('div'); ws1.className = 'windowshade-top'; dom.appendChild(ws1);
-      const ws2 = document.createElement('div'); ws2.className = 'windowshade-bot';
-      if (dom.scrollHeight > dom.clientHeight + 2) {
-        ws2.classList.add('overflow');
-        ws2.textContent = '▼';
-        ws2.title = 'Text Overflow — Click to Thread';
-        ws2.onclick = (e) => { e.stopPropagation(); threadNextTextBlock(item); };
+
+      if (item.type === 'text' || item.type.endsWith('Frame') || item.isFrame) {
+        const ws1 = document.createElement('div'); ws1.className = 'windowshade-top'; dom.appendChild(ws1);
+        const ws2 = document.createElement('div'); ws2.className = 'windowshade-bot';
+        if (dom.scrollHeight > dom.clientHeight + 2) {
+          ws2.classList.add('overflow');
+          ws2.textContent = '▼';
+          ws2.title = 'Text Overflow — Click to Thread';
+          ws2.onclick = (e) => { e.stopPropagation(); threadNextTextBlock(item); };
+        }
+        dom.appendChild(ws2);
       }
-      dom.appendChild(ws2);
     }
+  });
+}
+
+/* Stretch Left or Right Side Independently from the Center Top Stem */
+function attachTreeSpanDrag(handle, el, item, side) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (!item || item.locked) return;
+    e.stopPropagation();
+    e.preventDefault();
+    pushUndo();
+    const sx = e.clientX;
+    const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+    const origX = item.x;
+    const origL = item.leftSpan || Math.round((item.w || 240) / 2);
+    const origR = item.rightSpan || ((item.w || 240) - origL);
+
+    function onMove(ev) {
+      ev.preventDefault();
+      const dx = Math.round((ev.clientX - sx) / zoom);
+      if (side === 'left') {
+        const newL = Math.max(20, origL - dx);
+        const diff = newL - origL;
+        item.leftSpan = newL;
+        item.x = origX - diff;
+        item.w = newL + origR;
+      } else {
+        const newR = Math.max(20, origR + dx);
+        item.rightSpan = newR;
+        item.w = origL + newR;
+      }
+      renderPage();
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      persistLocal();
+    }
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+  });
+}
+
+/* Adjust Both Top & Bottom Vertical Tip Lengths Together */
+function attachTreeStubDrag(handle, el, item) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (!item || item.locked) return;
+    e.stopPropagation();
+    e.preventDefault();
+    pushUndo();
+    const sy = e.clientY;
+    const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+    const origStub = item.stubHeight || 34;
+
+    function onMove(ev) {
+      ev.preventDefault();
+      const dy = Math.round((ev.clientY - sy) / zoom);
+      const nextStub = Math.max(12, Math.min(140, origStub + Math.round(dy / 2)));
+      item.stubHeight = nextStub;
+      item.h = nextStub * 2 + 12;
+      renderPage();
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      persistLocal();
+    }
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
   });
 }
 
@@ -550,15 +991,35 @@ function attach8HandleResize(handle, el, item) {
     const origX = item.x, origY = item.y;
     const origW = item.w || el.offsetWidth;
     const origH = item.h || el.offsetHeight;
+    const origL = item.leftSpan || Math.round(origW / 2);
+    const origR = item.rightSpan || (origW - origL);
 
     function onMove(ev) {
       ev.preventDefault();
       const dx = Math.round((ev.clientX - sx) / zoom);
       const dy = Math.round((ev.clientY - sy) / zoom);
-      if (dir.includes('e')) item.w = Math.max(24, origW + dx);
-      if (dir.includes('s')) item.h = Math.max(16, origH + dy);
-      if (dir.includes('w')) { item.w = Math.max(24, origW - dx); item.x = origX + dx; }
-      if (dir.includes('n')) { item.h = Math.max(16, origH - dy); item.y = origY + dy; }
+      if (dir.includes('e')) {
+        item.w = Math.max(24, origW + dx);
+        if (item.type === 'familyTree') item.rightSpan = Math.max(12, origR + dx);
+      }
+      if (dir.includes('s')) {
+        item.h = Math.max(16, origH + dy);
+        if (item.type === 'familyTree') item.stubHeight = Math.max(10, Math.round((item.h - 10) / 2));
+      }
+      if (dir.includes('w')) {
+        item.w = Math.max(24, origW - dx);
+        item.x = origX + dx;
+        if (item.type === 'familyTree') item.leftSpan = Math.max(12, origL - dx);
+      }
+      if (dir.includes('n')) {
+        item.h = Math.max(16, origH - dy);
+        item.y = origY + dy;
+        if (item.type === 'familyTree') item.stubHeight = Math.max(10, Math.round((item.h - 10) / 2));
+      }
+      if (item.type === 'familyTree') {
+        renderPage();
+        return;
+      }
       el.style.left = item.x + 'px'; el.style.top = item.y + 'px';
       el.style.width = item.w + 'px'; el.style.height = item.h + 'px';
       document.getElementById('objX').value = item.x;
@@ -607,6 +1068,105 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
   if (item.type === 'image') {
     el.src = item.src;
+  } else if (item.type === 'customShape' || item.type === 'borderFrame') {
+    const strokeCol = item.stroke || '#000000';
+    const fillCol = item.type === 'borderFrame' ? 'none' : (item.fill || '#ffffff');
+    const sw = item.strokeWidth || 2;
+    const preserve = item.type === 'borderFrame' ? 'none' : 'none';
+    el.innerHTML = `
+      <svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="${preserve}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${sw}" vector-effect="non-scaling-stroke">
+        ${item.svgMarkup}
+      </svg>
+      <div class="shape-inner-text">${item.text || ''}</div>
+    `;
+    const inner = el.querySelector('.shape-inner-text');
+    inner.style.color = strokeCol;
+    inner.style.fontFamily = item.font || "'Times New Roman', serif";
+    inner.style.fontSize = (item.size || 12) + 'px';
+    inner.style.fontWeight = item.bold ? 'bold' : 'normal';
+    if (!isMasterGhost) {
+      el.addEventListener('dblclick', (e) => {
+        if (isLocked) return;
+        e.stopPropagation();
+        inner.contentEditable = 'true';
+        inner.focus();
+      });
+      inner.addEventListener('input', () => { if (!isLocked) { item.text = inner.textContent; persistLocal(); } });
+      inner.addEventListener('blur', () => {
+        inner.contentEditable = 'false';
+        if (!isLocked) item.text = inner.textContent;
+        persistLocal();
+      });
+    }
+  } else if (item.type === 'familyTree') {
+    const leftSpan = item.leftSpan || Math.round((item.w || 240) / 2);
+    const rightSpan = item.rightSpan || ((item.w || 240) - leftSpan);
+    const totalW = leftSpan + rightSpan;
+    item.w = totalW;
+    el.style.width = totalW + 'px';
+
+    const stubH = item.stubHeight || 34;
+    const barY = stubH + 4;
+    const totalH = stubH * 2 + 8;
+    item.h = totalH;
+    el.style.height = totalH + 'px';
+
+    const sw = item.strokeWidth || 2;
+    const strokeCol = item.stroke || '#000000';
+    const topCount = item.topBranches ?? 1;
+    const botCount = item.botBranches ?? 2;
+
+    const topXs = topCount === 1
+      ? [leftSpan]
+      : computeBranchXPositions(topCount, totalW);
+    const botXs = computeBranchXPositions(botCount, totalW);
+
+    const allXs = [...topXs, ...botXs, leftSpan];
+    const minBarX = Math.min(...allXs);
+    const maxBarX = Math.max(...allXs);
+
+    let linesSvg = '';
+    if (maxBarX > minBarX) {
+      linesSvg += `<line x1="${minBarX}" y1="${barY}" x2="${maxBarX}" y2="${barY}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
+    }
+    topXs.forEach(tx => {
+      linesSvg += `<line x1="${tx}" y1="4" x2="${tx}" y2="${barY}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
+    });
+    botXs.forEach(bx => {
+      linesSvg += `<line x1="${bx}" y1="${barY}" x2="${bx}" y2="${totalH - 4}" stroke="${strokeCol}" stroke-width="${sw}" stroke-linecap="square" />`;
+    });
+
+    el.innerHTML = `<svg class="tree-svg" viewBox="0 0 ${totalW} ${totalH}">${linesSvg}</svg>`;
+
+    if (!isMasterGhost) {
+      topXs.forEach(tx => {
+        const plus = document.createElement('div');
+        plus.className = 'tree-tip-plus';
+        plus.textContent = '+';
+        plus.style.left = tx + 'px';
+        plus.style.top = '0px';
+        plus.title = 'येथे मजकूर लिहा';
+        plus.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation();
+          addTextAtTreeTip(item, item.x + tx, item.y, true);
+        });
+        el.appendChild(plus);
+      });
+
+      botXs.forEach(bx => {
+        const plus = document.createElement('div');
+        plus.className = 'tree-tip-plus';
+        plus.textContent = '+';
+        plus.style.left = bx + 'px';
+        plus.style.top = totalH + 'px';
+        plus.title = 'येथे मजकूर लिहा';
+        plus.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation();
+          addTextAtTreeTip(item, item.x + bx, item.y + totalH, false);
+        });
+        el.appendChild(plus);
+      });
+    }
   } else if (item.type === 'table') {
     let html = '<table>';
     for (let r = 0; r < (item.rows || 3); r++) {
@@ -672,7 +1232,13 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
     el.addEventListener('pointerdown', (e) => {
       if (el.isContentEditable) return;
-      if (e.target.classList && e.target.classList.contains('sel-handle')) return;
+      if (e.target.isContentEditable) return;
+      if (e.target.classList && (
+        e.target.classList.contains('sel-handle') ||
+        e.target.classList.contains('tree-tip-plus') ||
+        e.target.classList.contains('tree-span-handle') ||
+        e.target.classList.contains('tree-stub-handle')
+      )) return;
       if (!e.isPrimary) return;
 
       if (e.shiftKey || multiSelectTouch) {
@@ -752,7 +1318,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
 document.querySelectorAll('.tool-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    switchActiveTool(btn.dataset.tool);
+    const t = btn.dataset.tool;
+    if (t === 'shapesGallery' || t === 'familyTree') return;
+    switchActiveTool(t);
   });
 });
 
@@ -760,7 +1328,7 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
 page.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary) return;
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
-  if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop') {
+  if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop' || currentTool === 'shapesGallery' || currentTool === 'familyTree') {
     selectedIds = []; selectedEl = null; updateSelectionVisuals();
     return;
   }
@@ -787,7 +1355,6 @@ page.addEventListener('pointerdown', (e) => {
     size: parseFloat(document.getElementById('fontSize').value) || 12,
     leading: parseFloat(document.getElementById('lineLeading').value) || 14.4,
     tracking: parseFloat(document.getElementById('trackPreset').value) || 0,
-    hScale: parseInt(document.getElementById('hScale').value, 10) || 100,
     rotate: parseInt(document.getElementById('rotateDeg').value, 10) || 0,
     skew: parseInt(document.getElementById('skewDeg').value, 10) || 0,
     sides: 6,
@@ -822,7 +1389,6 @@ function applyFormat() {
     it.font = document.getElementById('fontFamily').value;
     it.size = parseFloat(document.getElementById('fontSize').value) || 12;
     it.leading = parseFloat(document.getElementById('lineLeading').value) || 14.4;
-    it.hScale = parseInt(document.getElementById('hScale').value, 10) || 100;
     it.rotate = parseInt(document.getElementById('rotateDeg').value, 10) || 0;
     it.skew = parseInt(document.getElementById('skewDeg').value, 10) || 0;
   });
@@ -836,9 +1402,7 @@ function applyParaProps() {
     if (!selectedIds.includes(it.id) || it.locked) return;
     it.leftIndent = +document.getElementById('pLeftInd').value || 0;
     it.firstIndent = +document.getElementById('pFirstInd').value || 0;
-    it.rightIndent = +document.getElementById('pRightInd').value || 0;
     it.spaceBefore = +document.getElementById('pSpaceBefore').value || 0;
-    it.spaceAfter = +document.getElementById('pSpaceAfter').value || 0;
   });
   renderPage();
 }
@@ -864,8 +1428,19 @@ function applyDimensions() {
   pushUndo();
   const wVal = parseInt(document.getElementById('objW').value, 10);
   const hVal = parseInt(document.getElementById('objH').value, 10);
-  if (wVal > 0) selectedEl.item.w = wVal;
-  if (hVal > 0) selectedEl.item.h = hVal;
+  if (wVal > 0) {
+    selectedEl.item.w = wVal;
+    if (selectedEl.item.type === 'familyTree') {
+      selectedEl.item.leftSpan = Math.round(wVal / 2);
+      selectedEl.item.rightSpan = wVal - selectedEl.item.leftSpan;
+    }
+  }
+  if (hVal > 0) {
+    selectedEl.item.h = hVal;
+    if (selectedEl.item.type === 'familyTree') {
+      selectedEl.item.stubHeight = Math.max(12, Math.round((hVal - 10) / 2));
+    }
+  }
   renderPage();
 }
 
@@ -875,22 +1450,10 @@ function toggleProp(prop) {
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it[prop] = !it[prop]; });
   renderPage();
 }
-function toggleFlip(prop) { toggleProp(prop); }
 function setAlign(al) {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.align = al; });
-  renderPage();
-}
-
-function resetTypeStyle() {
-  if (!selectedIds.length) return;
-  pushUndo();
-  getActiveItems().forEach(it => {
-    if (selectedIds.includes(it.id) && !it.locked) {
-      Object.assign(it, { bold: false, italic: false, underline: false, strike: false, reverse: false, allcaps: false, smallcaps: false, superscript: false, subscript: false });
-    }
-  });
   renderPage();
 }
 
@@ -899,47 +1462,6 @@ function applyParagraphStyle(name) {
   if (!st || !selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) Object.assign(it, st); });
-  renderPage();
-}
-
-function applyList(mode) {
-  if (!selectedEl || !selectedEl.item.text || selectedEl.item.locked) return;
-  pushUndo();
-  selectedEl.item.text = selectedEl.item.text.split('\n').map((line, i) => mode === 'bullet' ? `• ${line}` : `${i + 1}. ${line}`).join('\n');
-  renderPage();
-}
-
-function applyDropCap() {
-  if (!selectedEl || !selectedEl.item.text || selectedEl.item.locked) return;
-  pushUndo();
-  selectedEl.item.size = (selectedEl.item.size || 12) + 8;
-  selectedEl.item.bold = true;
-  renderPage();
-}
-
-function insertAutoPageNumMarker() {
-  pushUndo();
-  getActiveItems().push({
-    id: Date.now() + Math.random(), type: 'text',
-    text: state.isMaster ? 'LM' : formatPageNumber(state.currentPage + 1),
-    x: state.marginInside, y: page.offsetHeight - state.marginBottom - 20,
-    z: getActiveItems().length + 3, layer: state.activeLayer, bold: true
-  });
-  renderPage();
-}
-
-function convertFrameGraphic() {
-  if (!selectedEl || selectedEl.item.locked) return;
-  pushUndo();
-  selectedEl.item.isFrame = !selectedEl.item.isFrame;
-  renderPage();
-}
-
-function balanceColumns() {
-  const txtItems = getActiveItems().filter(i => i.type === 'text' && !i.locked);
-  if (txtItems.length < 2) return alert('Column balance साठी किमान २ मजकूर ब्लॉक्स असावेत.');
-  const avgH = Math.round(txtItems.reduce((s, i) => s + (i.h || 100), 0) / txtItems.length);
-  txtItems.forEach(i => i.h = avgH);
   renderPage();
 }
 
@@ -977,20 +1499,7 @@ function arrangeItem(dir) {
 
 function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); }
 function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); }
-function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) { it.rotate = 0; it.skew = 0; it.flipH = false; it.flipV = false; } }); renderPage(); }
 
-function maskSelected() {
-  if (selectedIds.length < 2) return alert('+ Multi दाबून किमान २ ऑब्जेक्ट्स निवडा.');
-  pushUndo();
-  const gid = 'mask_' + Date.now();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.groupId = gid; it.masked = true; } });
-  renderPage();
-}
-function unmaskSelected() {
-  pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.groupId = null; it.masked = false; } });
-  renderPage();
-}
 function groupSelected() {
   if (selectedIds.length < 2) return alert('+ Multi दाबून किमान २ ऑब्जेक्ट्स निवडा.');
   pushUndo();
@@ -1003,20 +1512,6 @@ function ungroupSelected() {
   getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.groupId = null; });
   renderPage();
 }
-function attachToFrame() {
-  if (selectedIds.length < 2) return alert('+ Multi दाबून Frame आणि Content निवडा.');
-  pushUndo();
-  const chosen = getActiveItems().filter(it => selectedIds.includes(it.id));
-  const frameObj = chosen.find(it => it.type.endsWith('Frame') || it.isFrame) || chosen[0];
-  const contentObj = chosen.find(it => it.id !== frameObj.id);
-  if (frameObj && contentObj) {
-    frameObj.isFrame = true;
-    contentObj.x = frameObj.x + 6; contentObj.y = frameObj.y + 6;
-    contentObj.groupId = 'frame_' + frameObj.id; frameObj.groupId = 'frame_' + frameObj.id;
-  }
-  renderPage();
-}
-function separateFrame() { ungroupSelected(); }
 
 function cutItem() { copyItem(); deleteSelected(); }
 function copyItem() { if (selectedEl) clipboardItem = JSON.parse(JSON.stringify(selectedEl.item)); }
@@ -1072,12 +1567,6 @@ function newPublication() {
   }
 }
 function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; renderPage(); }
-function removeCurrentPage() {
-  if (state.isMaster || state.pages.length <= 1) return;
-  state.pages.splice(state.currentPage, 1);
-  state.currentPage = Math.max(0, state.currentPage - 1);
-  renderPage();
-}
 function prevPage() { if (state.currentPage > 0) { state.currentPage--; renderPage(); } }
 function nextPage() { if (state.currentPage < state.pages.length - 1) { state.currentPage++; renderPage(); } }
 function goToPagePrompt() {
@@ -1194,7 +1683,6 @@ function saveDocSetup() {
   state.orientation = document.getElementById('mOrient').value;
   state.facingPages = document.getElementById('mFacing').checked;
   state.pageNumStyle = document.getElementById('mNumStyle').value;
-  // Keep 1" Inside (72) and 0.75" Outside/Top/Bottom (54) margin range across page sizes
   state.marginInside = +document.getElementById('mIn').value || 72;
   state.marginOutside = +document.getElementById('mOut').value || 54;
   state.marginTop = +document.getElementById('mTop').value || 54;
@@ -1225,15 +1713,6 @@ function openSortPagesModal() {
       }
     };
   });
-}
-
-function openGridManagerModal() {
-  showModal(`
-    <h3>Grid Manager</h3>
-    <div class="modal-row"><span>Columns:</span><input id="gmCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div>
-    <div class="modal-row"><span>Horizontal Guides Count:</span><input id="gmRows" type="number" min="0" max="10" value="3" style="width:65px"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('gmCols').value||1;const r=+document.getElementById('gmRows').value||0;state.hGuides=[];for(let i=1;i<=r;i++)state.hGuides.push(Math.round((page.offsetHeight/(r+1))*i));closeModal();renderPage();">Apply Grid</button></div>
-  `);
 }
 
 function openBookModal() {
@@ -1280,24 +1759,12 @@ function openIndentsModal() {
   };
 }
 
-function openHyphenationModal() {
-  showModal(`<h3>Hyphenation</h3><div class="modal-row"><span>Hyphenation:</span><select><option>On (Manual plus algorithm)</option><option>Off</option></select></div><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
-}
-
 function openDefineColorsModal() {
   showModal(`
     <h3>Define Colors</h3>
     <div class="modal-row"><span>Color Name:</span><input id="dcName" type="text" value="Spot Blue"></div>
     <div class="modal-row"><span>Pick Color:</span><input id="dcHex" type="color" value="#0055ff"></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const c=document.getElementById('dcHex').value;state.colors.push(c);applySwatch(c,'fill');closeModal();openFloatingDock('colors');">Save Color</button></div>
-  `);
-}
-
-function openRunningHeadersModal() {
-  showModal(`
-    <h3>Running Headers & Footers</h3>
-    <div class="modal-row"><span>Header Text:</span><input id="rhText" type="text" placeholder="Chapter Title"></div>
-    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const t=document.getElementById('rhText').value;if(t){state.masterItems.push({id:Date.now()+Math.random(),type:'text',text:t,x:state.marginInside,y:16,size:10,bold:true,z:3,layer:state.activeLayer});}closeModal();renderPage();">Apply to Master</button></div>
   `);
 }
 
@@ -1358,18 +1825,8 @@ function createIndexBlock() {
   renderPage();
 }
 
-function openChangeCaseModal() {
-  if (!selectedEl || !selectedEl.item.text || selectedEl.item.locked) return;
-  showModal(`<h3>Change Case</h3><div class="modal-actions"><button onclick="selectedEl.item.text=selectedEl.item.text.toUpperCase();closeModal();renderPage();">UPPERCASE</button><button onclick="selectedEl.item.text=selectedEl.item.text.toLowerCase();closeModal();renderPage();">lowercase</button><button onclick="closeModal()">Cancel</button></div>`);
-}
-
 function openLinksManager() {
   showModal(`<h3>Links Manager</h3>${state.linksLog.length ? state.linksLog.map(l => `<div class="list-row"><span>${l.name}</span><span>Page ${l.page}</span></div>`).join('') : '<p>कोणतीही बाह्य फाईल लिंक केलेली नाही.</p>'}<div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
-}
-
-function openFrameOptionsModal() {
-  if (!selectedEl || selectedEl.item.locked) return;
-  showModal(`<h3>Frame Options</h3><div class="modal-row"><span>Inset Padding (px):</span><input id="frPad" type="number" value="6" style="width:60px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.el.style.padding=document.getElementById('frPad').value+'px';closeModal();">OK</button></div>`);
 }
 
 function openColumnGuide() {
@@ -1386,14 +1843,19 @@ function openRoundedModal() {
   showModal(`<h3>Rounded Corners</h3><div class="modal-row"><span>Radius (px):</span><input id="rVal" type="number" min="0" max="90" value="${selectedEl.item.radius||12}" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.radius=+document.getElementById('rVal').value||0;closeModal();renderPage();">OK</button></div>`);
 }
 
-function openTextWrapModal() {
-  if (!selectedEl) return;
-  showModal(`<h3>Text Wrap</h3><div class="modal-row"><span>Wrap Option:</span><select id="twOpt"><option value="true">Wrap around object</option><option value="false">No wrap</option></select></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.textWrap=document.getElementById('twOpt').value==='true';closeModal();renderPage();">OK</button></div>`);
-}
-
 function openFillStrokeModal() {
   if (!selectedEl || selectedEl.item.locked) return;
-  showModal(`<h3>Fill and Stroke</h3><div class="modal-row"><span>Fill:</span><input id="fsFill" type="color" value="${selectedEl.item.fill||'#ffffff'}"></div><div class="modal-row"><span>Stroke:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="selectedEl.item.fill=document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;closeModal();renderPage();">OK</button></div>`);
+  showModal(`
+    <h3>Fill and Stroke</h3>
+    <div class="modal-row"><span>Fill Color:</span><input id="fsFill" type="color" value="${selectedEl.item.fill && selectedEl.item.fill !== 'none' ? selectedEl.item.fill : '#ffffff'}"></div>
+    <div class="modal-row"><span>Transparent Fill:</span><input id="fsNoFill" type="checkbox" ${selectedEl.item.fill === 'none' ? 'checked' : ''}></div>
+    <div class="modal-row"><span>Stroke Color:</span><input id="fsStroke" type="color" value="${selectedEl.item.stroke||'#000000'}"></div>
+    <div class="modal-row"><span>Stroke Width (px):</span><input id="fsThick" type="number" min="1" max="8" value="${selectedEl.item.strokeWidth||2}" style="width:60px"></div>
+    <div class="modal-actions">
+      <button onclick="closeModal()">Cancel</button>
+      <button onclick="selectedEl.item.fill=document.getElementById('fsNoFill').checked?'none':document.getElementById('fsFill').value;selectedEl.item.stroke=document.getElementById('fsStroke').value;selectedEl.item.strokeWidth=+document.getElementById('fsThick').value||2;closeModal();renderPage();">OK</button>
+    </div>
+  `);
 }
 
 function openPasteMultiple() {
@@ -1411,10 +1873,6 @@ function runPasteMult() {
     getActiveItems().push(c);
   }
   closeModal(); renderPage();
-}
-
-function openTableModal() {
-  showModal(`<h3>Insert Adobe Table</h3><div class="modal-row"><span>Rows:</span><input id="tbR" type="number" min="1" max="15" value="3" style="width:65px"></div><div class="modal-row"><span>Columns:</span><input id="tbC" type="number" min="1" max="10" value="3" style="width:65px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="pushUndo();getActiveItems().push({id:Date.now()+Math.random(),type:'table',rows:+document.getElementById('tbR').value||3,cols:+document.getElementById('tbC').value||3,x:state.marginInside+10,y:state.marginTop+10,w:320,h:120,z:getActiveItems().length+3,layer:state.activeLayer});closeModal();renderPage();">OK</button></div>`);
 }
 
 function openInsertPagesModal() {
@@ -1441,11 +1899,10 @@ function triggerCleanPrintPreview() {
 }
 
 function openPrintModal() {
-  showModal(`<h3>Print / Save as PDF</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length}) — Clean Text Only</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();triggerCleanPrintPreview();">Open PDF / Print</button></div>`);
+  showModal(`<h3>Print / Save as PDF</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length}) — Clean Layout</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();triggerCleanPrintPreview();">Open PDF / Print</button></div>`);
 }
 
 function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text&&!i.locked)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`); }
-function openAboutModal() { showModal(`<h3>Adobe PageMaker® 7.0</h3><p>Touch & Desktop Publishing Web Studio.</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`); }
 
 function runWordCounter() {
   let w = 0;
@@ -1478,6 +1935,15 @@ function saveAsJSON() {
   document.title = `${cleanName} - Adobe PageMaker 7.0`;
   document.getElementById('docTitleText').textContent = `Adobe PageMaker 7.0 - [${cleanName}.pmd]`;
   triggerCleanPrintPreview();
+}
+
+function exportProjectBackup() {
+  const n = (prompt('Project Backup File Name:', 'Untitled-1') || 'Untitled-1').trim().replace(/\.pmd(\.json)?$/i, '') || 'Untitled-1';
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${n}.pmd.json`;
+  a.click();
 }
 
 function loadJSON(e) {
@@ -1565,18 +2031,6 @@ function renderDock() {
         ${state.library.map((it, i) => `<div class="list-row"><span>${it.type}</span><button onclick="const c=JSON.parse(JSON.stringify(state.library[${i}]));c.id=Date.now()+Math.random();c.x+=20;c.y+=20;c.locked=false;getActiveItems().push(c);renderPage();">Place</button></div>`).join('') || '<p>Library रिकामी आहे.</p>'}
       </div>
     `;
-  } else if (activeDockTab === 'hyperlinks') {
-    body.innerHTML = `
-      <div class="panel-box">
-        <h4>Hyperlinks</h4>
-        <button onclick="const u=prompt('URL:','https://');if(u){state.hyperlinks.push(u);renderDock();}">+ New Link</button>
-        ${state.hyperlinks.map(u => `<div class="list-row"><span>${u}</span></div>`).join('')}
-      </div>
-    `;
-  } else if (activeDockTab === 'shortcuts') {
-    body.innerHTML = `<div class="panel-box"><h4>Touch & Keyboard</h4><p>पेज साईज किंवा Tall/Wide बदलल्यावर मार्जिन 72 व 54 कायम राहून अनलॉक बॉक्सेस आपोआप फिट होतात.</p></div>`;
-  } else {
-    body.innerHTML = `<div class="panel-box"><h4>PageMaker 7.0 Touch Guide</h4><p>• बॉक्सवर दाबून धरून (Long-Press) Width/Height बदला किंवा गुलाबी मार्जिन / कॉलम मार्जिन फिट करा.</p></div>`;
   }
 }
 
@@ -1602,13 +2056,11 @@ document.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'Tab') { e.preventDefault(); toggleAllPalettes(); }
-  else if (ctrl && e.altKey && k === 'p') { e.preventDefault(); insertAutoPageNumMarker(); }
   else if (ctrl && !e.shiftKey && k === 'n') { e.preventDefault(); newPublication(); }
   else if (ctrl && e.shiftKey && k === 'p') { e.preventDefault(); openDocSetup(); }
   else if (ctrl && !e.shiftKey && k === 's') { e.preventDefault(); saveJSON(); }
   else if (ctrl && e.shiftKey && k === 's') { e.preventDefault(); saveAsJSON(); }
   else if (ctrl && !e.shiftKey && k === 'd') { e.preventDefault(); document.getElementById('placeFileInput').click(); }
-  else if (ctrl && e.shiftKey && k === 'd') { e.preventDefault(); openLinksManager(); }
   else if (ctrl && !e.shiftKey && k === 'p') { e.preventDefault(); openPrintModal(); }
   else if (ctrl && !e.shiftKey && k === 'z') { e.preventDefault(); undoAction(); }
   else if (ctrl && e.shiftKey && k === 'z') { e.preventDefault(); redoAction(); }
@@ -1628,22 +2080,10 @@ document.addEventListener('keydown', (e) => {
   else if (ctrl && !e.shiftKey && k === 'g') { e.preventDefault(); groupSelected(); }
   else if (ctrl && e.shiftKey && k === 'g') { e.preventDefault(); ungroupSelected(); }
   else if (ctrl && !e.shiftKey && k === 'l') { e.preventDefault(); toggleLock(); }
-  else if (ctrl && !e.shiftKey && k === '6') { e.preventDefault(); maskSelected(); }
-  else if (ctrl && e.shiftKey && k === '6') { e.preventDefault(); unmaskSelected(); }
   else if (ctrl && !e.shiftKey && k === '8') { e.preventDefault(); openFloatingDock('layers'); }
   else if (ctrl && e.shiftKey && k === '8') { e.preventDefault(); switchToMaster(); }
-  else if (ctrl && !e.shiftKey && k === '9') { e.preventDefault(); openFloatingDock('hyperlinks'); }
   else if (ctrl && !e.shiftKey && k === 'j') { e.preventDefault(); openFloatingDock('colors'); }
   else if (ctrl && !e.shiftKey && k === 'f') { e.preventDefault(); openFindChangeModal(); }
-  else if (ctrl && !e.shiftKey && k === 'y') { e.preventDefault(); openIndexEntryModal(); }
-  else if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); zoomStep(0.25); }
-  else if (ctrl && k === '-') { e.preventDefault(); zoomStep(-0.25); }
-  else if (ctrl && k === '0') { e.preventDefault(); setZoom(1); }
-  else if (ctrl && k === '1') { e.preventDefault(); setZoom(1); }
-  else if (ctrl && k === '2') { e.preventDefault(); setZoom(2); }
-  else if (ctrl && k === '4') { e.preventDefault(); setZoom(4); }
-  else if (ctrl && k === '5') { e.preventDefault(); setZoom(0.5); }
-  else if (ctrl && k === '7') { e.preventDefault(); setZoom(0.75); }
   else if (e.key === 'Delete') { deleteSelected(); }
 });
 
