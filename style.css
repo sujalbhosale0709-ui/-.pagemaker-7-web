@@ -1,11 +1,11 @@
 * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
 html { touch-action: manipulation; }
-body { margin: 0; background: #808080; color: #000; user-select: none; overflow: auto; }
+body { margin: 0; background: #808080; color: #000; user-select: none; overflow: hidden; height: 100dvh; display: flex; flex-direction: column; }
 
 .titlebar {
   background: linear-gradient(90deg, #0a246a, #3a6ea5);
   color: #fff; padding: 2px 8px; font-size: 11.5px; font-weight: bold;
-  display: flex; justify-content: space-between; align-items: center; height: 22px;
+  display: flex; justify-content: space-between; align-items: center; height: 22px; flex-shrink: 0;
 }
 .pm-icon {
   background: #ece9d8; color: #0a246a; padding: 0 3px; margin-right: 5px;
@@ -15,7 +15,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .menubar {
   background: #ece9d8; border-bottom: 1px solid #808080;
   padding: 1px 4px; display: flex; flex-wrap: wrap; gap: 1px; font-size: 11.5px;
-  position: relative; z-index: 60;
+  position: relative; z-index: 60; flex-shrink: 0;
 }
 .menu-group { position: relative; }
 .menu-title {
@@ -40,7 +40,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 /* Touch Quick Action Bar */
 .touch-strip {
   background: #dcd8c4; border-bottom: 1px solid #808080;
-  padding: 2px 6px; display: flex; gap: 4px; overflow-x: auto; align-items: center;
+  padding: 2px 6px; display: flex; gap: 4px; overflow-x: auto; align-items: center; flex-shrink: 0;
 }
 .touch-strip button {
   background: #ece9d8; border: 1px solid #666; padding: 3px 8px;
@@ -94,11 +94,11 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 
 .main-desk {
-  display: flex; flex-direction: column; min-height: calc(100vh - 68px); position: relative;
+  flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
 }
 
 .top-ruler-row {
-  display: flex; height: 20px; background: #fff; border-bottom: 1px solid #000; z-index: 15;
+  display: flex; height: 20px; background: #fff; border-bottom: 1px solid #000; z-index: 15; flex-shrink: 0;
 }
 .zero-corner {
   width: 20px; height: 20px; background: #ece9d8; border-right: 1px solid #000;
@@ -107,10 +107,10 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 #topRulerCanvas { flex: 1; display: block; cursor: ns-resize; background: #fff; touch-action: manipulation; }
 
 .desk-middle {
-  flex: 1; display: flex; overflow: auto; position: relative; background: #808080;
+  flex: 1; min-height: 0; display: flex; overflow: hidden; position: relative; background: #808080;
 }
 .left-ruler-col {
-  width: 20px; background: #fff; border-right: 1px solid #000; z-index: 15;
+  width: 20px; background: #fff; border-right: 1px solid #000; z-index: 15; flex-shrink: 0;
 }
 #leftRulerCanvas { display: block; cursor: ew-resize; background: #fff; touch-action: manipulation; }
 
@@ -138,8 +138,9 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 }
 
 .pasteboard {
-  flex: 1; overflow: auto; display: flex; justify-content: center; align-items: flex-start;
-  padding: 18px 20px 65px 68px; background: #808080;
+  flex: 1; min-width: 0; min-height: 0; overflow: auto;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: 14px 16px 40px 64px; background: #808080;
 }
 .page-stage { transform-origin: top center; transition: transform 0.08s ease; }
 .spread-wrap { display: flex; gap: 0; }
@@ -155,7 +156,6 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .page-num-badge { position: absolute; bottom: 10px; right: 14px; font-size: 11px; color: #555; pointer-events: none; z-index: 2; }
 .master-banner { position: absolute; top: 4px; left: 8px; font-size: 10.5px; background: #fef08a; padding: 1px 5px; border: 1px solid #ca8a04; z-index: 5; display: none; }
 
-/* Unlocked items drag/resize via pointer; Locked items allow free zoom & reading */
 .item { position: absolute; cursor: move; z-index: 3; touch-action: none; }
 .item.locked { cursor: default; touch-action: manipulation; user-select: text; }
 .item.selected { outline: 1.5px solid #0055ff; }
@@ -221,13 +221,15 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .swatch { height: 22px; border: 1px solid #000; cursor: pointer; }
 .list-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 5px; border: 1px solid #ccc; margin-bottom: 3px; }
 
+/* Always-Visible Control Palette */
 .control-palette {
   background: #ece9d8; border-top: 2px solid #fff; border-bottom: 1px solid #808080;
-  padding: 3px 6px; display: flex; align-items: center; gap: 6px; font-size: 11px; overflow-x: auto;
+  padding: 3px 6px; display: flex; align-items: center; gap: 6px; font-size: 11px;
+  overflow-x: auto; flex-shrink: 0; z-index: 25;
 }
-.cp-grip { width: 6px; height: 36px; background: #0a246a; flex-shrink: 0; }
+.cp-grip { width: 6px; height: 34px; background: #0a246a; flex-shrink: 0; }
 .cp-mode-col { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-.cp-tab { width: 24px; height: 18px; padding: 0; font-size: 11px; font-weight: bold; background: #dcd8c4; border: 1px solid #808080; cursor: pointer; }
+.cp-tab { width: 24px; height: 17px; padding: 0; font-size: 11px; font-weight: bold; background: #dcd8c4; border: 1px solid #808080; cursor: pointer; }
 .cp-tab.active { background: #fff; border-color: #000; }
 
 .proxy-box {
@@ -244,16 +246,18 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .control-palette select { font-size: 11px; padding: 1px 2px; }
 .control-palette button { font-size: 11px; padding: 2px 6px; cursor: pointer; background: #f5f4ea; border: 1px solid #808080; }
 
+/* Always-Visible Page Bar with L | R Master Pair */
 .page-bar {
   background: #ece9d8; border-top: 1px solid #808080;
-  padding: 2px 6px; display: flex; align-items: center; gap: 4px; height: 28px; overflow-x: auto;
+  padding: 2px 6px; display: flex; align-items: center; gap: 4px;
+  height: 30px; overflow-x: auto; flex-shrink: 0; z-index: 25;
 }
-.master-pair { display: flex; gap: 1px; margin-right: 4px; }
+.master-pair { display: flex; gap: 2px; margin-right: 4px; flex-shrink: 0; }
 .page-tabs-scroll { display: flex; gap: 2px; align-items: center; }
 .pm-page-icon {
   position: relative; min-width: 24px; height: 22px; padding: 0 5px;
   background: #fff; color: #000; border: 1px solid #000;
-  font-size: 11px; font-weight: bold; cursor: pointer;
+  font-size: 11px; font-weight: bold; cursor: pointer; flex-shrink: 0;
   clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
 }
 .pm-page-icon::after {
@@ -263,7 +267,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .pm-page-icon.active { background: #000; color: #fff; }
 .master-icon { background: #dcd8c4; }
 .master-icon.active { background: #000; color: #fff; }
-.page-nav-btn { height: 22px; padding: 0 7px; font-size: 11px; background: #ece9d8; border: 1px solid #808080; cursor: pointer; font-weight: bold; }
+.page-nav-btn { height: 22px; padding: 0 7px; font-size: 11px; background: #ece9d8; border: 1px solid #808080; cursor: pointer; font-weight: bold; flex-shrink: 0; }
 
 .modal-backdrop {
   display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
@@ -284,7 +288,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 
 @media print {
   .titlebar, .menubar, .touch-strip, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu { display: none !important; }
-  body, .main-desk, .desk-middle, .pasteboard { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
+  body, .main-desk, .desk-middle, .pasteboard { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; }
   .page { box-shadow: none !important; border: none !important; }
   .item.selected { outline: none !important; }
   .item.nonprinting { display: none !important; }
