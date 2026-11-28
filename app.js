@@ -1,3 +1,5 @@
+const STORAGE_KEY = 'pm7_autosave_v1';
+
 const state = {
   width: 595,
   height: 842,
@@ -13,6 +15,7 @@ const state = {
   columnGap: 12,
   zeroX: 0,
   zeroY: 0,
+  lockGuides: false,
   snapToGuides: true,
   hGuides: [],
   vGuides: [],
@@ -29,6 +32,7 @@ const state = {
   library: [],
   hyperlinks: [],
   linksLog: [],
+  bookChapters: ['Chapter-1.pmd'],
   recentFiles: ['Untitled-1.pmd'],
   indexEntries: [],
   tabStops: [],
@@ -40,6 +44,11 @@ const state = {
     'Caption': { font: "Tahoma, Arial, sans-serif", size: 10, leading: 12, bold: false, italic: true, align: 'left' }
   }
 };
+
+try {
+  const cached = localStorage.getItem(STORAGE_KEY);
+  if (cached) Object.assign(state, JSON.parse(cached));
+} catch {}
 
 let undoStack = [];
 let redoStack = [];
@@ -56,6 +65,10 @@ const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
+
+function persistLocal() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
 
 function formatPageNumber(num) {
   if (state.pageNumStyle === 'roman') {
@@ -118,7 +131,34 @@ function drawPrecisionRulers() {
   }
 }
 
-function resetZeroPoint() { state.zeroX = 0; state.zeroY = 0; drawPrecisionRulers(); }
+/* Draggable Zero Point (+) & Click to Reset */
+(function initZeroPointDrag() {
+  const zc = document.getElementById('zeroCorner');
+  let moved = false;
+  zc.addEventListener('pointerdown', (e) => {
+    moved = false;
+    const sx = e.clientX, sy = e.clientY;
+    const rect = page.getBoundingClientRect();
+    const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
+    function onMove(ev) {
+      if (Math.abs(ev.clientX - sx) > 4 || Math.abs(ev.clientY - sy) > 4) moved = true;
+    }
+    function onUp(ev) {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (moved) {
+        state.zeroX = Math.round((ev.clientX - rect.left) / zoom);
+        state.zeroY = Math.round((ev.clientY - rect.top) / zoom);
+      } else {
+        state.zeroX = 0; state.zeroY = 0;
+      }
+      drawPrecisionRulers();
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+})();
+
 document.getElementById('pasteboard').addEventListener('scroll', drawPrecisionRulers);
 window.addEventListener('resize', drawPrecisionRulers);
 
@@ -144,6 +184,7 @@ window.addEventListener('resize', drawPrecisionRulers);
 
 /* Drag Ruler Guides */
 document.getElementById('topRulerCanvas').addEventListener('pointerdown', () => {
+  if (state.lockGuides) return;
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   function drop(ev) {
@@ -155,6 +196,7 @@ document.getElementById('topRulerCanvas').addEventListener('pointerdown', () => 
 });
 
 document.getElementById('leftRulerCanvas').addEventListener('pointerdown', () => {
+  if (state.lockGuides) return;
   const rect = page.getBoundingClientRect();
   const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
   function drop(ev) {
@@ -203,6 +245,22 @@ function makePolygonClip(sides = 6, inset = 0) {
   return `polygon(${pts.join(', ')})`;
 }
 
+/* Context Menu (Right-Click + Mobile Long Press) */
+function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
+document.addEventListener('click', hideContextMenu);
+page.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const cm = document.getElementById('contextMenu');
+  cm.style.display = 'flex';
+  cm.style.left = Math.min(window.innerWidth - 200, e.clientX) + 'px';
+  cm.style.top = Math.min(window.innerHeight - 240, e.clientY) + 'px';
+});
+
+function selectProxyDot(el) {
+  document.querySelectorAll('.proxy-dot').forEach(d => d.classList.remove('active'));
+  el.classList.add('active');
+}
+
 function renderPage() {
   const w = state.orientation === 'Tall' ? state.width : state.height;
   const h = state.orientation === 'Tall' ? state.height : state.width;
@@ -248,17 +306,19 @@ function renderPage() {
   selectedEl = null;
 
   const visibleLayers = new Set(state.layers.filter(l => l.visible).map(l => l.name));
+  const lockedLayers = new Set(state.layers.filter(l => l.locked).map(l => l.name));
 
   if (!state.isMaster) {
     state.masterItems.forEach(item => {
       if (!visibleLayers.has(item.layer || 'Default')) return;
-      page.appendChild(createDomItem(item, true));
+      page.appendChild(createDomItem(item, true, false));
     });
   }
 
   getActiveItems().forEach(item => {
-    if (!visibleLayers.has(item.layer || 'Default')) return;
-    const dom = createDomItem(item, false);
+    const lName = item.layer || 'Default';
+    if (!visibleLayers.has(lName)) return;
+    const dom = createDomItem(item, false, lockedLayers.has(lName));
     if (selectedIds.includes(item.id)) {
       dom.classList.add('selected');
       selectedEl = { el: dom, item };
@@ -272,6 +332,7 @@ function renderPage() {
 
   renderPageTabs();
   renderDock();
+  persistLocal();
   requestAnimationFrame(drawPrecisionRulers);
 }
 
@@ -351,6 +412,7 @@ function attach8HandleResize(handle, el, item) {
     function onUp() {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      persistLocal();
       updateSelectionVisuals();
     }
     window.addEventListener('pointermove', onMove);
@@ -358,12 +420,13 @@ function attach8HandleResize(handle, el, item) {
   });
 }
 
-function createDomItem(item, isMasterGhost) {
+function createDomItem(item, isMasterGhost, layerLocked) {
   const el = document.createElement(item.type === 'image' ? 'img' : 'div');
   const isFrame = item.type.endsWith('Frame') || item.isFrame;
+  const isLocked = item.locked || layerLocked;
   el.className = `item ${item.type}-item` +
     (isFrame ? ' frame-item' : '') +
-    (item.locked ? ' locked' : '') +
+    (isLocked ? ' locked' : '') +
     (item.nonprinting ? ' nonprinting' : '') +
     (item.textWrap ? ' text-wrap' : '') +
     (item.masked ? ' masked' : '');
@@ -376,6 +439,7 @@ function createDomItem(item, isMasterGhost) {
 
   const transforms = [];
   if (item.rotate) transforms.push(`rotate(${item.rotate}deg)`);
+  if (item.skew) transforms.push(`skewX(${item.skew}deg)`);
   if (item.flipH) transforms.push('scaleX(-1)');
   if (item.flipV) transforms.push('scaleY(-1)');
   if (item.hScale && item.hScale !== 100) transforms.push(`scaleX(${item.hScale / 100})`);
@@ -434,15 +498,15 @@ function createDomItem(item, isMasterGhost) {
   if (!isMasterGhost) {
     if (item.type === 'text' || isFrame) {
       el.addEventListener('click', (e) => {
-        if (item.locked) return;
+        if (isLocked) return;
         if (currentTool === 'text') { e.stopPropagation(); el.contentEditable = 'true'; el.focus(); }
       });
       el.addEventListener('dblclick', (e) => {
-        if (item.locked) return;
+        if (isLocked) return;
         e.stopPropagation(); el.contentEditable = 'true'; el.focus();
       });
-      el.addEventListener('input', () => { item.text = el.textContent; });
-      el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; updateSelectionVisuals(); });
+      el.addEventListener('input', () => { item.text = el.textContent; persistLocal(); });
+      el.addEventListener('blur', () => { el.contentEditable = 'false'; item.text = el.textContent; persistLocal(); updateSelectionVisuals(); });
     }
 
     el.addEventListener('pointerdown', (e) => {
@@ -466,8 +530,9 @@ function createDomItem(item, isMasterGhost) {
       document.getElementById('objW').value = item.w || el.offsetWidth;
       document.getElementById('objH').value = item.h || el.offsetHeight;
       document.getElementById('rotateDeg').value = item.rotate || 0;
+      document.getElementById('skewDeg').value = item.skew || 0;
 
-      if (item.locked) return;
+      if (isLocked) return;
       pushUndo();
 
       const sx = e.clientX, sy = e.clientY;
@@ -505,6 +570,7 @@ function createDomItem(item, isMasterGhost) {
       function onUp() {
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        persistLocal();
       }
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
@@ -552,6 +618,7 @@ page.addEventListener('pointerdown', (e) => {
     tracking: parseFloat(document.getElementById('trackPreset').value) || 0,
     hScale: parseInt(document.getElementById('hScale').value, 10) || 100,
     rotate: parseInt(document.getElementById('rotateDeg').value, 10) || 0,
+    skew: parseInt(document.getElementById('skewDeg').value, 10) || 0,
     sides: 6,
     inset: 0,
     text: currentTool === 'text' ? '' : 'Frame'
@@ -588,6 +655,7 @@ function applyFormat() {
     it.leading = parseFloat(document.getElementById('lineLeading').value) || 14.4;
     it.hScale = parseInt(document.getElementById('hScale').value, 10) || 100;
     it.rotate = parseInt(document.getElementById('rotateDeg').value, 10) || 0;
+    it.skew = parseInt(document.getElementById('skewDeg').value, 10) || 0;
   });
   renderPage(); updateSelectionVisuals();
 }
@@ -691,6 +759,13 @@ function insertAutoPageNumMarker() {
   renderPage();
 }
 
+function convertFrameGraphic() {
+  if (!selectedEl) return;
+  pushUndo();
+  selectedEl.item.isFrame = !selectedEl.item.isFrame;
+  renderPage(); updateSelectionVisuals();
+}
+
 function balanceColumns() {
   const txtItems = getActiveItems().filter(i => i.type === 'text');
   if (txtItems.length < 2) return alert('Column balance साठी किमान २ मजकूर ब्लॉक्स असावेत.');
@@ -703,6 +778,18 @@ function buildBooklet() {
   state.facingPages = true;
   alert(`Booklet Layout तयार झाले आहे (Total Pages: ${state.pages.length}, Facing Spreads Active).`);
   renderPage();
+}
+
+function saveForServiceProvider() {
+  const report = [
+    'ADOBE PAGEMAKER 7.0 - SERVICE PROVIDER REPORT',
+    `Pages: ${state.pages.length} | Dimensions: ${state.width}x${state.height} pt`,
+    `Active Layers: ${state.layers.map(l => l.name).join(', ')}`,
+    `Linked Files: ${state.linksLog.length ? state.linksLog.map(l => l.name).join(', ') : 'None'}`
+  ].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([report], { type: 'text/plain' }));
+  a.download = 'ServiceProvider_Report.txt'; a.click();
 }
 
 function arrangeItem(dir) {
@@ -721,7 +808,7 @@ function arrangeItem(dir) {
 
 function toggleLock() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.locked = !it.locked; }); renderPage(); updateSelectionVisuals(); }
 function toggleNonPrinting() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.nonprinting = !it.nonprinting; }); renderPage(); updateSelectionVisuals(); }
-function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.rotate = 0; it.flipH = false; it.flipV = false; } }); renderPage(); updateSelectionVisuals(); }
+function removeTransformations() { getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) { it.rotate = 0; it.skew = 0; it.flipH = false; it.flipV = false; } }); renderPage(); updateSelectionVisuals(); }
 
 function maskSelected() {
   if (selectedIds.length < 2) return alert('Shift दाबून किमान २ ऑब्जेक्ट्स निवडा.');
@@ -804,9 +891,11 @@ function placeExternalFile(e) {
   e.target.value = '';
 }
 
-function clearGuides() { state.hGuides = []; state.vGuides = []; renderPage(); }
+function clearGuides() { if (!state.lockGuides) { state.hGuides = []; state.vGuides = []; renderPage(); } }
 function copyMasterGuides() { alert('Master Page गाईड्स लागू केले आहेत.'); renderPage(); }
+function toggleLockGuides() { state.lockGuides = !state.lockGuides; document.getElementById('lockGuidesLabel').textContent = state.lockGuides ? 'ON' : 'OFF'; }
 function toggleSnap() { state.snapToGuides = !state.snapToGuides; document.getElementById('snapLabel').textContent = state.snapToGuides ? 'ON' : 'OFF'; }
+
 function newPublication() {
   if (confirm('नवीन Publication तयार करायचे का?')) {
     state.pages = [[]]; state.masterItems = []; state.currentPage = 0; state.isMaster = false; selectedIds = [];
@@ -910,6 +999,48 @@ function saveDocSetup() {
   closeModal(); renderPage();
 }
 
+/* Interactive Drag-and-Drop Sort Pages */
+function openSortPagesModal() {
+  showModal(`
+    <h3>Sort Pages (ओढून क्रम बदला)</h3>
+    <div class="sort-thumb-grid" id="sortGrid">
+      ${state.pages.map((_, idx) => `<div class="sort-thumb" draggable="true" data-idx="${idx}">Page ${formatPageNumber(idx + 1)}</div>`).join('')}
+    </div>
+    <div class="modal-actions"><button onclick="closeModal();renderPage();">Done</button></div>
+  `);
+  let dragFrom = null;
+  document.querySelectorAll('.sort-thumb').forEach(el => {
+    el.ondragstart = () => { dragFrom = +el.dataset.idx; };
+    el.ondragover = (e) => e.preventDefault();
+    el.ondrop = () => {
+      const dragTo = +el.dataset.idx;
+      if (dragFrom !== null && dragFrom !== dragTo) {
+        const moved = state.pages.splice(dragFrom, 1)[0];
+        state.pages.splice(dragTo, 0, moved);
+        openSortPagesModal();
+      }
+    };
+  });
+}
+
+function openGridManagerModal() {
+  showModal(`
+    <h3>Grid Manager</h3>
+    <div class="modal-row"><span>Columns:</span><input id="gmCols" type="number" min="1" max="8" value="${state.columns}" style="width:65px"></div>
+    <div class="modal-row"><span>Horizontal Guides Count:</span><input id="gmRows" type="number" min="0" max="10" value="3" style="width:65px"></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="state.columns=+document.getElementById('gmCols').value||1;const r=+document.getElementById('gmRows').value||0;state.hGuides=[];for(let i=1;i<=r;i++)state.hGuides.push(Math.round((page.offsetHeight/(r+1))*i));closeModal();renderPage();">Apply Grid</button></div>
+  `);
+}
+
+function openBookModal() {
+  showModal(`
+    <h3>Book Publication List</h3>
+    ${state.bookChapters.map((c, idx) => `<div class="list-row"><span>${idx + 1}. ${c}</span></div>`).join('')}
+    <div class="modal-row"><input id="bkName" type="text" placeholder="Chapter-2.pmd"><button onclick="const n=document.getElementById('bkName').value.trim();if(n){state.bookChapters.push(n);openBookModal();}">Insert</button></div>
+    <div class="modal-actions"><button onclick="closeModal()">OK</button></div>
+  `);
+}
+
 function openParagraphRulesModal() {
   if (!selectedEl) return alert('Text Block निवडा.');
   showModal(`
@@ -956,7 +1087,7 @@ function openHyphenationModal() {
 function openDefineColorsModal() {
   showModal(`
     <h3>Define Colors (CMYK / RGB / Tint)</h3>
-    <div class="modal-row"><span>Color Name:</span><input id="dcName" type="text" value="Custom Color"></div>
+    <div class="modal-row"><span>Color Name:</span><input id="dcName" type="text" value="Spot Blue"></div>
     <div class="modal-row"><span>Pick Color:</span><input id="dcHex" type="color" value="#0055ff"></div>
     <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const c=document.getElementById('dcHex').value;state.colors.push(c);applySwatch(c,'fill');closeModal();openFloatingDock('colors');">Save Color</button></div>
   `);
@@ -1148,17 +1279,19 @@ function openInsertPagesModal() {
 function openRemovePagesModal() {
   showModal(`<h3>Remove Pages</h3><div class="modal-row"><span>From:</span><input id="rmF" type="number" value="1" style="width:55px"><span>Through:</span><input id="rmT" type="number" value="1" style="width:55px"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const f=Math.max(1,+document.getElementById('rmF').value),t=Math.min(state.pages.length,+document.getElementById('rmT').value);if(state.pages.length-(t-f+1)>=1){state.pages.splice(f-1,t-f+1);state.currentPage=0;}closeModal();renderPage();">OK</button></div>`);
 }
-function openSortPagesModal() {
-  showModal(`<h3>Sort Pages</h3><p>Total Pages: ${state.pages.length}</p><div class="modal-actions"><button onclick="state.pages.reverse();closeModal();renderPage();">Reverse Order</button><button onclick="closeModal()">OK</button></div>`);
-}
 function openAlignObjectsModal() {
   showModal(`<h3>Align Objects</h3><div class="modal-actions"><button onclick="getActiveItems().forEach(i=>i.x=state.marginInside);closeModal();renderPage();">Align Left</button><button onclick="getActiveItems().forEach(i=>i.y=state.marginTop);closeModal();renderPage();">Align Top</button><button onclick="closeModal()">Close</button></div>`);
 }
 function openPreferences() {
-  showModal(`<h3>Preferences (Ctrl+K)</h3><p>Measurements in: Inches (1/16" ticks) | Snap to Guides: ${state.snapToGuides ? 'ON' : 'OFF'}</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
+  showModal(`<h3>Preferences (Ctrl+K)</h3><p>Measurements in: Inches (1/16" ticks) | Snap to Guides: ${state.snapToGuides ? 'ON' : 'OFF'} | Auto-Save: Active</p><div class="modal-actions"><button onclick="closeModal()">OK</button></div>`);
 }
 function openPrintModal() {
-  showModal(`<h3>Print Document (Ctrl+P)</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length})</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>`);
+  showModal(`
+    <h3>Print Document (Ctrl+P)</h3>
+    <div class="modal-row"><span>Copies:</span><input type="number" value="1" min="1" max="99" style="width:55px"><span>Pages:</span><input type="text" value="All (1-${state.pages.length})" style="width:110px"></div>
+    <div class="modal-row"><label><input type="checkbox" checked> Crop Marks & Bleed</label><label><input type="checkbox"> Reader's Spreads</label></div>
+    <div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();setTimeout(()=>window.print(),150);">Print</button></div>
+  `);
 }
 function openFindChangeModal() {
   showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text)i.text=i.text.split(a).join(b);}));closeModal();renderPage();">Change All</button></div>`);
@@ -1188,6 +1321,7 @@ function toggleStoryView() {
 /* Save / Open / Revert / Close */
 function saveJSON() {
   savedSnapshot = JSON.stringify(state);
+  persistLocal();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([savedSnapshot], { type: 'application/json' }));
   a.download = 'publication.pmd.json'; a.click();
@@ -1265,10 +1399,13 @@ function renderDock() {
     body.innerHTML = `
       <div class="panel-box">
         <h4>Layers (Ctrl+8)</h4>
-        <button onclick="const n=prompt('Layer Name:','Layer '+(state.layers.length+1));if(n){state.layers.push({name:n,visible:true});state.activeLayer=n;renderDock();}" style="margin-bottom:5px;">+ New Layer</button>
+        <button onclick="const n=prompt('Layer Name:','Layer '+(state.layers.length+1));if(n){state.layers.push({name:n,visible:true,locked:false});state.activeLayer=n;renderDock();}" style="margin-bottom:5px;">+ New Layer</button>
         ${state.layers.map((l, idx) => `
           <div class="list-row">
-            <span><input type="checkbox" ${l.visible?'checked':''} onchange="state.layers[${idx}].visible=this.checked;renderPage();"> ${l.name}</span>
+            <span>
+              <input type="checkbox" title="Visible" ${l.visible?'checked':''} onchange="state.layers[${idx}].visible=this.checked;renderPage();">
+              <input type="checkbox" title="Lock" ${l.locked?'checked':''} onchange="state.layers[${idx}].locked=this.checked;renderPage();"> 🔒 ${l.name}
+            </span>
             <button onclick="state.activeLayer='${l.name}';renderDock();">${state.activeLayer===l.name?'Active':'Use'}</button>
           </div>
         `).join('')}
@@ -1294,7 +1431,7 @@ function renderDock() {
     body.innerHTML = `
       <div class="panel-box">
         <h4>Keyboard Shortcuts</h4>
-        <p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+I: Tabs | Ctrl+G/L/6/8/9/J/B | Ctrl+Alt+P: Page # | Arrow Keys: Nudge</p>
+        <p>Tab: Palettes | Ctrl+N/O/S/P | Ctrl+Z/Shift+Ctrl+Z | Ctrl+X/C/V/A/E | Ctrl+I: Tabs | Ctrl+G/L/6/8/9/J/B | Ctrl+Alt+P: Page # | Right-Click: Context Menu | Arrow Keys: Nudge</p>
       </div>
     `;
   } else {
@@ -1302,8 +1439,7 @@ function renderDock() {
       <div class="panel-box">
         <h4>Complete PageMaker 7.0 Guide</h4>
         <p>• Direct Typing: Text Tool (T) निवडून पानावर क्लिक करताच थेट मराठी/इंग्रजी टाइप करता येते.</p>
-        <p>• Threaded Text Flow: Text बॉक्सच्या तळाशी लाल बाणावर क्लिक करून पुढच्या कॉलममध्ये मजकूर सोडा.</p>
-        <p>• Indents/Tabs (Ctrl+I), Paragraph Rules, Define Colors, Running Headers & Booklet सर्व सक्रिय आहेत.</p>
+        <p>• Right-Click Context Menu, Drag Sort Pages, Draggable Zero Point (+), Book Palette & Auto-Save सक्रिय आहेत.</p>
       </div>
     `;
   }
