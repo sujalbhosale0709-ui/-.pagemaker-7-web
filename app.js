@@ -71,7 +71,6 @@ const masterBanner = document.getElementById('masterBanner');
    A-TO-Z SHAPES LIBRARY (PageMaker 7.0 + MS Word + Symbols)
    ========================================================= */
 const ALL_SHAPES_CATALOG = [
-  // Basic & PM7
   { id: 'rect', name: 'Rectangle', cat: 'Basic', svg: '<rect x="6" y="14" width="88" height="72" />' },
   { id: 'roundRect', name: 'Rounded Box', cat: 'Basic', svg: '<rect x="6" y="14" width="88" height="72" rx="16" ry="16" />' },
   { id: 'oval', name: 'Oval / Circle', cat: 'Basic', svg: '<ellipse cx="50" cy="50" rx="44" ry="38" />' },
@@ -96,7 +95,6 @@ const ALL_SHAPES_CATALOG = [
   { id: 'shield', name: 'Shield Badge', cat: 'Basic', svg: '<path d="M12,10 H88 V46 C88,72 50,92 50,92 C50,92 12,72 12,46 Z" />' },
   { id: 'cylinder', name: 'Cylinder / DB', cat: 'Basic', svg: '<path d="M12,22 A38,12 0 1,0 88,22 A38,12 0 1,0 12,22 V78 A38,12 0 0,0 88,78 V22" />' },
 
-  // Arrows
   { id: 'arrowRight', name: 'Right Arrow', cat: 'Arrows', svg: '<polygon points="6,32 58,32 58,14 94,50 58,86 58,68 6,68" />' },
   { id: 'arrowLeft', name: 'Left Arrow', cat: 'Arrows', svg: '<polygon points="94,32 42,32 42,14 6,50 42,86 42,68 94,68" />' },
   { id: 'arrowUp', name: 'Up Arrow', cat: 'Arrows', svg: '<polygon points="32,94 32,42 14,42 50,6 86,42 68,42 68,94" />' },
@@ -108,7 +106,6 @@ const ALL_SHAPES_CATALOG = [
   { id: 'pentagonArrow', name: 'Home Plate Arrow', cat: 'Arrows', svg: '<polygon points="6,16 68,16 94,50 68,84 6,84" />' },
   { id: 'notchedArrow', name: 'Notched Arrow', cat: 'Arrows', svg: '<polygon points="6,30 60,30 60,14 94,50 60,86 60,70 6,70 20,50" />' },
 
-  // Stars & Banners
   { id: 'star4', name: '4-Point Star', cat: 'Stars', svg: '<polygon points="50,4 62,38 96,50 62,62 50,96 38,62 4,50 38,38" />' },
   { id: 'star5', name: '5-Point Star', cat: 'Stars', svg: '<polygon points="50,6 61,36 94,36 67,56 77,90 50,70 23,90 33,56 6,36 39,36" />' },
   { id: 'star6', name: '6-Point Star', cat: 'Stars', svg: '<polygon points="50,4 63,28 90,28 76,50 90,72 63,72 50,96 37,72 10,72 24,50 10,28 37,28" />' },
@@ -119,7 +116,6 @@ const ALL_SHAPES_CATALOG = [
   { id: 'waveBanner', name: 'Wave Banner', cat: 'Stars', svg: '<path d="M6,24 Q28,8 50,24 T94,24 V76 Q72,92 50,76 T6,76 Z" />' },
   { id: 'crown', name: 'Crown', cat: 'Stars', svg: '<polygon points="8,82 8,28 30,52 50,18 70,52 92,28 92,82" />' },
 
-  // Callouts & Symbols
   { id: 'calloutRect', name: 'Speech Box', cat: 'Callouts', svg: '<polygon points="6,10 94,10 94,68 44,68 24,90 28,68 6,68" />' },
   { id: 'calloutOval', name: 'Speech Oval', cat: 'Callouts', svg: '<path d="M50,10 A44,30 0 1,1 26,65 L14,88 L38,68 A44,30 0 0,1 50,10 Z" />' },
   { id: 'calloutCloud', name: 'Thought Bubble', cat: 'Callouts', svg: '<path d="M26,66 H76 A16,16 0 0,0 78,34 A22,22 0 0,0 34,28 A18,18 0 0,0 26,66 Z" /><circle cx="24" cy="78" r="5" /><circle cx="15" cy="88" r="3" />' },
@@ -152,7 +148,6 @@ function switchActiveTool(toolName) {
   });
 }
 
-/* Tap-to-Open Dropdowns for Mobile/Touch */
 function toggleMenuDropdown(e, btn) {
   e.stopPropagation();
   const group = btn.parentElement;
@@ -521,7 +516,7 @@ function saveFamilyTreeConnector(isUpdate) {
     it.strokeWidth = strokeWidth;
     it.h = Math.max(it.h, stubHeight * 2 + 12);
   } else {
-    const defaultSpan = Math.max(130, Math.max(topBranches, botBranches) * 55);
+    const defaultW = Math.max(220, Math.max(topBranches, botBranches) * 90);
     const obj = {
       id: Date.now() + Math.random(),
       type: 'familyTree',
@@ -529,11 +524,9 @@ function saveFamilyTreeConnector(isUpdate) {
       botBranches,
       stubHeight,
       strokeWidth,
-      leftSpan: defaultSpan,
-      rightSpan: defaultSpan,
       x: state.marginInside + 40,
       y: state.marginTop + 70,
-      w: defaultSpan * 2,
+      w: defaultW,
       h: stubHeight * 2 + 12,
       stroke: '#000000',
       z: getActiveItems().length + 4,
@@ -627,11 +620,7 @@ function nudgeBoxSize(dim, delta) {
   const curW = it.w || selectedEl.el.offsetWidth || 150;
   const curH = it.h || selectedEl.el.offsetHeight || 48;
   if (dim === 'w') {
-    it.w = Math.max(20, curW + delta);
-    if (it.type === 'familyTree') {
-      it.leftSpan = Math.round(it.w / 2);
-      it.rightSpan = it.w - it.leftSpan;
-    }
+    it.w = Math.max(40, curW + delta);
     document.getElementById('cmWidthInput').value = it.w;
   } else {
     it.h = Math.max(16, curH + delta);
@@ -650,11 +639,7 @@ function setBoxSizeDirect(dim, rawVal) {
   pushUndo();
   const it = selectedEl.item;
   if (dim === 'w') {
-    it.w = val;
-    if (it.type === 'familyTree') {
-      it.leftSpan = Math.round(it.w / 2);
-      it.rightSpan = it.w - it.leftSpan;
-    }
+    it.w = Math.max(40, val);
   } else {
     it.h = val;
     if (it.type === 'familyTree') {
@@ -688,10 +673,6 @@ function fitUnlockedItemsToCurrentPageMargin() {
       it.y = box.y;
       it.w = box.w;
       it.h = box.h;
-      if (it.type === 'familyTree') {
-        it.leftSpan = Math.round(box.w / 2);
-        it.rightSpan = box.w - it.leftSpan;
-      }
     });
   });
 }
@@ -704,10 +685,6 @@ function fitBoxToPageMargin() {
   selectedEl.item.y = box.y;
   selectedEl.item.w = box.w;
   selectedEl.item.h = box.h;
-  if (selectedEl.item.type === 'familyTree') {
-    selectedEl.item.leftSpan = Math.round(box.w / 2);
-    selectedEl.item.rightSpan = box.w - selectedEl.item.leftSpan;
-  }
   renderPage();
 }
 
@@ -848,14 +825,14 @@ function updateSelectionVisuals() {
           dom.appendChild(h);
         });
 
-        /* Special Independent Left/Right Span & Combined Stub Height Handles for Family Tree */
+        /* Pull whole structure Left (from right anchor) or Right (from left anchor) with equal spacing */
         if (item.type === 'familyTree') {
           const stubH = item.stubHeight || 34;
           const leftH = document.createElement('div');
           leftH.className = 'tree-span-handle';
           leftH.style.left = '-8px';
           leftH.style.top = (stubH - 7) + 'px';
-          leftH.title = 'सेंटरपासून डावी बाजू ओढा';
+          leftH.title = 'डावीकडे पूर्ण रचना ओढा (उजवे टोक स्थिर)';
           attachTreeSpanDrag(leftH, dom, item, 'left');
           dom.appendChild(leftH);
 
@@ -863,7 +840,7 @@ function updateSelectionVisuals() {
           rightH.className = 'tree-span-handle';
           rightH.style.right = '-8px';
           rightH.style.top = (stubH - 7) + 'px';
-          rightH.title = 'सेंटरपासून उजवी बाजू ओढा';
+          rightH.title = 'उजवीकडे पूर्ण रचना ओढा (डावे टोक स्थिर)';
           attachTreeSpanDrag(rightH, dom, item, 'right');
           dom.appendChild(rightH);
 
@@ -892,7 +869,9 @@ function updateSelectionVisuals() {
   });
 }
 
-/* Stretch Left or Right Side Independently from the Center Top Stem */
+/* Uniform Left/Right Pull:
+   - Right handle pulls the entire structure rightward from its left start (equal branch spacing preserved)
+   - Left handle pulls the entire structure leftward from its right end (equal branch spacing preserved) */
 function attachTreeSpanDrag(handle, el, item, side) {
   handle.addEventListener('pointerdown', (e) => {
     if (!item || item.locked) return;
@@ -902,22 +881,19 @@ function attachTreeSpanDrag(handle, el, item, side) {
     const sx = e.clientX;
     const zoom = parseFloat(document.getElementById('zoomSelect').value) || 1;
     const origX = item.x;
-    const origL = item.leftSpan || Math.round((item.w || 240) / 2);
-    const origR = item.rightSpan || ((item.w || 240) - origL);
+    const origW = item.w || 220;
+    const fixedRightEdge = origX + origW;
 
     function onMove(ev) {
       ev.preventDefault();
       const dx = Math.round((ev.clientX - sx) / zoom);
-      if (side === 'left') {
-        const newL = Math.max(20, origL - dx);
-        const diff = newL - origL;
-        item.leftSpan = newL;
-        item.x = origX - diff;
-        item.w = newL + origR;
+      if (side === 'right') {
+        item.x = origX;
+        item.w = Math.max(40, origW + dx);
       } else {
-        const newR = Math.max(20, origR + dx);
-        item.rightSpan = newR;
-        item.w = origL + newR;
+        const nextX = Math.min(fixedRightEdge - 40, origX + dx);
+        item.x = nextX;
+        item.w = Math.max(40, fixedRightEdge - nextX);
       }
       renderPage();
     }
@@ -931,7 +907,6 @@ function attachTreeSpanDrag(handle, el, item, side) {
   });
 }
 
-/* Adjust Both Top & Bottom Vertical Tip Lengths Together */
 function attachTreeStubDrag(handle, el, item) {
   handle.addEventListener('pointerdown', (e) => {
     if (!item || item.locked) return;
@@ -991,29 +966,19 @@ function attach8HandleResize(handle, el, item) {
     const origX = item.x, origY = item.y;
     const origW = item.w || el.offsetWidth;
     const origH = item.h || el.offsetHeight;
-    const origL = item.leftSpan || Math.round(origW / 2);
-    const origR = item.rightSpan || (origW - origL);
 
     function onMove(ev) {
       ev.preventDefault();
       const dx = Math.round((ev.clientX - sx) / zoom);
       const dy = Math.round((ev.clientY - sy) / zoom);
-      if (dir.includes('e')) {
-        item.w = Math.max(24, origW + dx);
-        if (item.type === 'familyTree') item.rightSpan = Math.max(12, origR + dx);
-      }
+      if (dir.includes('e')) item.w = Math.max(24, origW + dx);
       if (dir.includes('s')) {
         item.h = Math.max(16, origH + dy);
         if (item.type === 'familyTree') item.stubHeight = Math.max(10, Math.round((item.h - 10) / 2));
       }
-      if (dir.includes('w')) {
-        item.w = Math.max(24, origW - dx);
-        item.x = origX + dx;
-        if (item.type === 'familyTree') item.leftSpan = Math.max(12, origL - dx);
-      }
+      if (dir.includes('w')) { item.w = Math.max(24, origW - dx); item.x = origX + dx; }
       if (dir.includes('n')) {
-        item.h = Math.max(16, origH - dy);
-        item.y = origY + dy;
+        item.h = Math.max(16, origH - dy); item.y = origY + dy;
         if (item.type === 'familyTree') item.stubHeight = Math.max(10, Math.round((item.h - 10) / 2));
       }
       if (item.type === 'familyTree') {
@@ -1072,9 +1037,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     const strokeCol = item.stroke || '#000000';
     const fillCol = item.type === 'borderFrame' ? 'none' : (item.fill || '#ffffff');
     const sw = item.strokeWidth || 2;
-    const preserve = item.type === 'borderFrame' ? 'none' : 'none';
     el.innerHTML = `
-      <svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="${preserve}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${sw}" vector-effect="non-scaling-stroke">
+      <svg class="shape-svg" viewBox="0 0 100 100" preserveAspectRatio="none" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${sw}" vector-effect="non-scaling-stroke">
         ${item.svgMarkup}
       </svg>
       <div class="shape-inner-text">${item.text || ''}</div>
@@ -1099,9 +1063,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       });
     }
   } else if (item.type === 'familyTree') {
-    const leftSpan = item.leftSpan || Math.round((item.w || 240) / 2);
-    const rightSpan = item.rightSpan || ((item.w || 240) - leftSpan);
-    const totalW = leftSpan + rightSpan;
+    const totalW = Math.max(40, item.w || 220);
     item.w = totalW;
     el.style.width = totalW + 'px';
 
@@ -1116,14 +1078,12 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     const topCount = item.topBranches ?? 1;
     const botCount = item.botBranches ?? 2;
 
-    const topXs = topCount === 1
-      ? [leftSpan]
-      : computeBranchXPositions(topCount, totalW);
+    const topXs = computeBranchXPositions(topCount, totalW);
     const botXs = computeBranchXPositions(botCount, totalW);
 
-    const allXs = [...topXs, ...botXs, leftSpan];
-    const minBarX = Math.min(...allXs);
-    const maxBarX = Math.max(...allXs);
+    const allXs = [...topXs, ...botXs];
+    const minBarX = allXs.length ? Math.min(...allXs) : 16;
+    const maxBarX = allXs.length ? Math.max(...allXs) : totalW - 16;
 
     let linesSvg = '';
     if (maxBarX > minBarX) {
@@ -1428,13 +1388,7 @@ function applyDimensions() {
   pushUndo();
   const wVal = parseInt(document.getElementById('objW').value, 10);
   const hVal = parseInt(document.getElementById('objH').value, 10);
-  if (wVal > 0) {
-    selectedEl.item.w = wVal;
-    if (selectedEl.item.type === 'familyTree') {
-      selectedEl.item.leftSpan = Math.round(wVal / 2);
-      selectedEl.item.rightSpan = wVal - selectedEl.item.leftSpan;
-    }
-  }
+  if (wVal > 0) selectedEl.item.w = Math.max(40, wVal);
   if (hVal > 0) {
     selectedEl.item.h = hVal;
     if (selectedEl.item.type === 'familyTree') {
@@ -1567,6 +1521,12 @@ function newPublication() {
   }
 }
 function addPage() { state.pages.push([]); state.currentPage = state.pages.length - 1; state.isMaster = false; renderPage(); }
+function removeCurrentPage() {
+  if (state.isMaster || state.pages.length <= 1) return;
+  state.pages.splice(state.currentPage, 1);
+  state.currentPage = Math.max(0, state.currentPage - 1);
+  renderPage();
+}
 function prevPage() { if (state.currentPage > 0) { state.currentPage--; renderPage(); } }
 function nextPage() { if (state.currentPage < state.pages.length - 1) { state.currentPage++; renderPage(); } }
 function goToPagePrompt() {
