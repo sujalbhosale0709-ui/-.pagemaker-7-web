@@ -236,7 +236,7 @@
     <button onclick="deleteSelected()" title="Delete">🗑 Del</button>
   </div>
 
-  <!-- Main Workspace -->
+  <!-- Main Workspace (Pinned Bottom Control Palette & Page Bar) -->
   <div class="main-desk">
     <!-- Top 1/16" Precision Ruler -->
     <div class="top-ruler-row">
@@ -399,11 +399,11 @@
       </div>
     </div>
 
-    <!-- Bottom Page Strip -->
+    <!-- Bottom Master Page (L | R) & Page Strip -->
     <div class="page-bar">
       <div class="master-pair">
-        <button class="pm-page-icon master-icon" id="btnMaster" onclick="switchToMaster()" title="Master Pages (L | R)">L</button>
-        <button class="pm-page-icon master-icon" onclick="switchToMaster()" title="Master Pages (L | R)">R</button>
+        <button class="pm-page-icon master-icon" id="btnMasterL" onclick="switchToMaster()" title="Master Page Left (LM)">L</button>
+        <button class="pm-page-icon master-icon" id="btnMasterR" onclick="switchToMaster()" title="Master Page Right (RM)">R</button>
       </div>
       <div class="page-tabs-scroll" id="pageTabs"></div>
       <button class="page-nav-btn" onclick="prevPage()">◀</button>
@@ -420,7 +420,6 @@
       <button class="cm-close" onclick="hideContextMenu()">✕</button>
     </div>
 
-    <!-- 1. Width & Height Stepper (+/-) + Direct Typing -->
     <div class="cm-dim-box">
       <div class="cm-dim-row">
         <span>Width (W):</span>
@@ -440,7 +439,6 @@
       </div>
     </div>
 
-    <!-- 2. Separate Page Margin Fit & Column Margin Fit Tools -->
     <button class="cm-highlight" onclick="fitBoxToPageMargin();hideContextMenu()">⬜ Fit to Page Margin (Pink)</button>
     <button class="cm-highlight-col" onclick="fitBoxToColumnMargin();hideContextMenu()">▥ Fit to Column Margin</button>
 
