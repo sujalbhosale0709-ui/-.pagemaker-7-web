@@ -83,7 +83,7 @@ let savedTextRange = null; // सिलेक्ट केलेल्या अ
    ALLFONT DIRECT TTF + ZIP LOADER & AUTO FONT CONVERSION
    ========================================================= */
 const DIRECT_TTF_SOURCES = [
-  { url: 'allfont/Shreelipi_0714.TTF', groupId: 'zipGroup_shreelipi', name: 'Shreelipi_0714' }
+  { url: 'allfont/Shreelipi_0714.TTF', groupId: 'zipGroup_shreelipi', name: 'Font30714' }
 ];
 
 const ALLFONT_ZIP_SOURCES = [
@@ -1221,7 +1221,7 @@ function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
     y,
     w: boxW,
     h: boxH,
-    font: "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif",
+    font: "'Font30714', 'Noto Sans Devanagari', Mangal, 'Times New Roman', serif",
     size: 11,
     leading: 13.5,
     z: getActiveItems().length + 5,
@@ -1672,7 +1672,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
   const el = document.createElement(item.type === 'image' ? 'img' : 'div');
   const isFrame = item.type.endsWith('Frame') || item.isFrame;
   const isLocked = item.locked || layerLocked;
+  const isTextBox = item.type === 'text' || isFrame;
   el.className = `item ${item.type}-item` +
+    (isTextBox ? ' pagemaker-textbox' : '') +
     (isFrame ? ' frame-item' : '') +
     (isLocked ? ' locked' : '') +
     (item.nonprinting ? ' nonprinting' : '') +
@@ -1711,7 +1713,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     const inner = el.querySelector('.shape-inner-text');
     if (item.richHtml) inner.innerHTML = item.richHtml;
     inner.style.color = strokeCol;
-    inner.style.fontFamily = item.font || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
+    inner.style.fontFamily = item.font || "'Font30714', 'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
@@ -1732,6 +1734,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         const nextFocus = ev.relatedTarget;
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) return;
         inner.contentEditable = 'false';
+        inner.style.fontFamily = "'Font30714', sans-serif";
         if (!isLocked) {
           item.text = inner.textContent;
           item.richHtml = inner.innerHTML;
@@ -1813,8 +1816,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     }
     html += '</table>';
     el.innerHTML = html;
-  } else if (item.type === 'text' || isFrame) {
-    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
+  } else if (isTextBox) {
+    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
     if (item.richHtml && !isMasterGhost && !el.isContentEditable) {
       el.innerHTML = item.richHtml;
     } else {
@@ -1859,12 +1862,11 @@ function createDomItem(item, isMasterGhost, layerLocked) {
   }
 
   if (!isMasterGhost) {
-    if (item.type === 'text' || isFrame) {
+    if (isTextBox) {
       el.addEventListener('dblclick', (e) => {
         if (isLocked) return;
         e.stopPropagation();
         el.contentEditable = 'true';
-        el.textContent = item.text || '';
         el.focus();
       });
       el.addEventListener('input', () => {
@@ -1880,6 +1882,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
           return;
         }
         el.contentEditable = 'false';
+        el.style.fontFamily = "'Font30714', sans-serif";
         if (!isLocked) {
           item.text = el.textContent;
           item.richHtml = null;
