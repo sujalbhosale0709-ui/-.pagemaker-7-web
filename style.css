@@ -1,423 +1,475 @@
-* { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
-html { touch-action: manipulation; }
-body { margin: 0; background: #808080; color: #000; user-select: none; overflow: hidden; height: 100dvh; display: flex; flex-direction: column; }
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Untitled-1 - Adobe PageMaker 7.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Tiro+Devanagari+Marathi:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</head>
+<body>
+  <div class="titlebar">
+    <div><span class="pm-icon">PM</span><span id="docTitleText">Adobe PageMaker 7.0 - [Untitled-1.pmd]</span></div>
+    <div id="statusBar">Page 1 of 1 | 100%</div>
+  </div>
 
-.titlebar {
-  background: linear-gradient(90deg, #0a246a, #3a6ea5);
-  color: #fff; padding: 2px 8px; font-size: 11.5px; font-weight: bold;
-  display: flex; justify-content: space-between; align-items: center; height: 22px; flex-shrink: 0;
-}
-.pm-icon {
-  background: #ece9d8; color: #0a246a; padding: 0 3px; margin-right: 5px;
-  border: 1px solid #000; font-size: 10px;
-}
+  <div class="menubar" id="menubar">
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">File</button>
+      <div class="dropdown">
+        <button onclick="newPublication()">New... <span>Ctrl+N</span></button>
+        <button onclick="document.getElementById('openFileInput').click()">Open Project Backup... <span>Ctrl+O</span></button>
+        <button onclick="openRecentModal()">Recent Publications</button>
+        <button onclick="closePublication()">Close <span>Ctrl+W</span></button>
+        <div class="sep"></div>
+        <button onclick="saveBundleToFolders()">Save Current Pages as Folder</button>
+        <button onclick="exportChangesAll()">Export changes.all (1-Click)</button>
+        <button onclick="document.getElementById('loadChangesAllInput').click()">Load changes.all File...</button>
+        <button onclick="clearSavedCache()">Clear Saved Cache</button>
+        <div class="sep"></div>
+        <button onclick="saveJSON()">Save (Clean PDF) <span>Ctrl+S</span></button>
+        <button onclick="saveAsJSON()">Save As (Clean PDF)... <span>Shift+Ctrl+S</span></button>
+        <button onclick="exportProjectBackup()">Export Project Backup (.pmd)</button>
+        <button onclick="revertPublication()">Revert</button>
+        <div class="sep"></div>
+        <button onclick="document.getElementById('placeFileInput').click()">Place Image / Text... <span>Ctrl+D</span></button>
+        <button onclick="openLinksManager()">Links Manager... <span>Shift+Ctrl+D</span></button>
+        <div class="sep"></div>
+        <button onclick="openDocSetup()">Document Setup... <span>Shift+Ctrl+P</span></button>
+        <button onclick="openPrintModal()">Print / Save as PDF... <span>Ctrl+P</span></button>
+        <button onclick="openPreferences()">Preferences...</button>
+      </div>
+    </div>
 
-.menubar {
-  background: #ece9d8; border-bottom: 1px solid #808080;
-  padding: 1px 4px; display: flex; flex-wrap: wrap; gap: 1px; font-size: 11.5px;
-  position: relative; z-index: 60; flex-shrink: 0;
-}
-.menu-group { position: relative; }
-.menu-title {
-  background: none; border: 1px solid transparent; cursor: pointer; padding: 3px 7px; font-size: 11.5px;
-}
-.menu-group:hover .menu-title, .menu-group.open .menu-title { background: #316ac5; color: #fff; }
-.dropdown {
-  display: none; position: absolute; left: 0; top: 100%; min-width: 245px;
-  background: #ece9d8; border: 1px solid #808080; box-shadow: 2px 2px 5px rgba(0,0,0,0.35);
-  z-index: 80; flex-direction: column; padding: 2px 0; max-height: 75vh; overflow-y: auto;
-}
-.menu-group:hover .dropdown, .menu-group.open .dropdown { display: flex; }
-.dropdown button {
-  background: none; border: none; text-align: left; padding: 6px 10px;
-  font-size: 12px; cursor: pointer; width: 100%; display: flex; justify-content: space-between;
-}
-.dropdown button span { color: #555; font-size: 10px; margin-left: 12px; }
-.dropdown button:hover { background: #316ac5; color: #fff; }
-.dropdown button:hover span { color: #fff; }
-.sep { height: 1px; background: #b5b2a4; margin: 3px 4px; }
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">Edit</button>
+      <div class="dropdown">
+        <button onclick="undoAction()">Undo <span>Ctrl+Z</span></button>
+        <button onclick="redoAction()">Redo <span>Shift+Ctrl+Z</span></button>
+        <div class="sep"></div>
+        <button onclick="cutItem()">Cut <span>Ctrl+X</span></button>
+        <button onclick="copyItem()">Copy <span>Ctrl+C</span></button>
+        <button onclick="pasteItem()">Paste <span>Ctrl+V</span></button>
+        <button onclick="duplicateSelected()">Duplicate <span>Ctrl+D</span></button>
+        <button onclick="openPasteMultiple()">Paste Multiple...</button>
+        <button onclick="deleteSelected()">Clear <span>Del</span></button>
+        <div class="sep"></div>
+        <button onclick="selectAllItems()">Select All <span>Ctrl+A</span></button>
+        <button onclick="deselectAllItems()">Deselect All <span>Shift+Ctrl+A</span></button>
+        <div class="sep"></div>
+        <button onclick="toggleStoryView()">Edit Story <span>Ctrl+E</span></button>
+      </div>
+    </div>
 
-/* Touch Quick Action Bar */
-.touch-strip {
-  background: #dcd8c4; border-bottom: 1px solid #808080;
-  padding: 2px 6px; display: flex; gap: 4px; overflow-x: auto; align-items: center; flex-shrink: 0;
-}
-.touch-strip button {
-  background: #ece9d8; border: 1px solid #666; padding: 3px 8px;
-  font-size: 11px; font-weight: bold; cursor: pointer; white-space: nowrap; border-radius: 2px;
-}
-.touch-strip button.active-mode { background: #0a246a; color: #fff; }
-.touch-strip button.btn-changes-export { background: #15803d; color: #fff; border-color: #14532d; }
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">Layout</button>
+      <div class="dropdown">
+        <button onclick="goToPagePrompt()">Go to Page... <span>Alt+Ctrl+G</span></button>
+        <button onclick="openInsertPagesModal()">Insert Pages...</button>
+        <button onclick="openRemovePagesModal()">Remove Pages...</button>
+        <button onclick="openSortPagesModal()">Sort Pages...</button>
+        <div class="sep"></div>
+        <button onclick="openColumnGuide()">Column Guides...</button>
+        <button onclick="copyMasterGuides()">Copy Master Guides</button>
+        <button onclick="toggleAutoflow()">Autoflow: <b id="autoflowLabel">OFF</b></button>
+      </div>
+    </div>
 
-/* PixelLab Style Position & 0.1 / 0.10 px Fine Nudge Bar */
-.position-drawer {
-  background: #e5e1ce; border-bottom: 1px solid #666;
-  padding: 4px 8px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; flex-shrink: 0; z-index: 45;
-}
-.pos-block { display: flex; flex-direction: column; gap: 3px; }
-.pos-lbl { font-size: 10.5px; font-weight: bold; color: #0a246a; }
-.pos-9-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.pos-9-grid button {
-  background: #fff; border: 1px solid #666; padding: 2px 6px; font-size: 10px; font-weight: bold; cursor: pointer;
-}
-.pos-9-grid button.center-page-btn { background: #0a246a; color: #fff; }
-.nudge-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.nudge-row select { font-size: 11px; padding: 2px 4px; border: 1px solid #666; background: #fff; font-weight: bold; }
-.nudge-row button {
-  min-width: 26px; height: 24px; background: #ece9d8; border: 1px solid #404040;
-  font-size: 11px; font-weight: bold; cursor: pointer;
-}
-.nudge-row button:active { background: #316ac5; color: #fff; }
-.pos-readout {
-  background: #fff; border: 1px solid #808080; padding: 2px 6px; font-size: 10.5px; font-weight: bold; color: #0a246a;
-}
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">Type</button>
+      <div class="dropdown">
+        <button onclick="toggleProp('bold')">Bold <span>Shift+Ctrl+B</span></button>
+        <button onclick="toggleProp('italic')">Italic <span>Shift+Ctrl+I</span></button>
+        <button onclick="toggleProp('underline')">Underline <span>Shift+Ctrl+U</span></button>
+        <button onclick="toggleProp('strike')">Strikethrough</button>
+        <button onclick="toggleProp('reverse')">Reverse</button>
+        <div class="sep"></div>
+        <button onclick="setAlign('left')">Align Left</button>
+        <button onclick="setAlign('center')">Align Center</button>
+        <button onclick="setAlign('right')">Align Right</button>
+        <button onclick="setAlign('justify')">Justify</button>
+        <div class="sep"></div>
+        <button onclick="openIndentsModal()">Indents/Tabs... <span>Ctrl+I</span></button>
+        <button onclick="openParagraphRulesModal()">Paragraph Rules...</button>
+        <button onclick="openDefineStylesModal()">Define Styles...</button>
+      </div>
+    </div>
 
-/* Floating Long-Press Toolbar */
-.context-menu {
-  position: fixed; width: 242px; background: #ece9d8;
-  border: 2px solid #fff; outline: 1px solid #404040;
-  box-shadow: 3px 3px 8px rgba(0,0,0,0.5);
-  z-index: 160; flex-direction: column; padding: 3px;
-}
-.cm-header {
-  background: #0a246a; color: #fff; font-size: 11px; font-weight: bold;
-  padding: 2px 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
-}
-.cm-close {
-  background: #ece9d8; color: #000; border: 1px solid #000; font-size: 10px; padding: 0 4px; cursor: pointer;
-}
-.cm-dim-box {
-  background: #fff; border: 1px solid #808080; padding: 5px; margin-bottom: 4px;
-}
-.cm-dim-row {
-  display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 11.5px; font-weight: bold;
-}
-.cm-dim-row:last-child { margin-bottom: 0; }
-.stepper { display: flex; align-items: center; gap: 2px; }
-.stepper button {
-  width: 26px; height: 24px; background: #ece9d8; border: 1px solid #404040;
-  font-size: 14px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center;
-}
-.stepper button:active { background: #316ac5; color: #fff; }
-.stepper input {
-  width: 56px; height: 24px; text-align: center; font-size: 12px; font-weight: bold;
-  border: 1px solid #404040; user-select: text;
-}
-.context-menu > button {
-  background: none; border: none; text-align: left; padding: 5px 8px;
-  font-size: 11.5px; cursor: pointer; width: 100%; display: flex; justify-content: space-between;
-}
-.context-menu > button:hover { background: #316ac5; color: #fff; }
-.cm-highlight {
-  background: #fdf2f8 !important; border: 1px solid #e879f9 !important;
-  font-weight: bold; color: #86198f; margin-bottom: 3px;
-}
-.cm-highlight-col {
-  background: #f0f9ff !important; border: 1px solid #38bdf8 !important;
-  font-weight: bold; color: #0369a1; margin-bottom: 3px;
-}
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">Element</button>
+      <div class="dropdown">
+        <button onclick="openFillStrokeModal()">Fill and Stroke... <span>Ctrl+U</span></button>
+        <div class="sep"></div>
+        <button onclick="arrangeItem('front')">Bring to Front</button>
+        <button onclick="arrangeItem('forward')">Bring Forward</button>
+        <button onclick="arrangeItem('backward')">Send Backward</button>
+        <button onclick="arrangeItem('back')">Send Behind Text (Back)</button>
+        <div class="sep"></div>
+        <button onclick="openAlignObjectsModal()">Align Objects...</button>
+        <button onclick="centerSelectedOnPage()">Center on Page</button>
+        <button onclick="groupSelected()">Group <span>Ctrl+G</span></button>
+        <button onclick="ungroupSelected()">Ungroup <span>Shift+Ctrl+G</span></button>
+        <button onclick="toggleLock()">Lock / Unlock Position <span>Ctrl+L</span></button>
+        <button onclick="toggleNonPrinting()">Non-Printing</button>
+        <div class="sep"></div>
+        <button onclick="openPolygonModal()">Polygon Settings...</button>
+        <button onclick="openRoundedModal()">Rounded Corners...</button>
+        <button onclick="openBorderFramesModal()">Decorative Page Borders...</button>
+        <button onclick="openTreeBuilderModal()">वंशावळ (Family Tree) Settings...</button>
+      </div>
+    </div>
 
-.main-desk {
-  flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden;
-}
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">Utilities</button>
+      <div class="dropdown">
+        <button onclick="openFindChangeModal()">Find / Change... <span>Ctrl+F</span></button>
+        <button onclick="runWordCounter()">Word Counter</button>
+        <button onclick="openTOCModal()">Create TOC...</button>
+        <button onclick="openIndexEntryModal()">Add Index Entry... <span>Ctrl+Y</span></button>
+        <button onclick="createIndexBlock()">Create Index...</button>
+        <button onclick="openBookModal()">Book...</button>
+        <button onclick="buildBooklet()">Build Booklet</button>
+        <button onclick="saveForServiceProvider()">Save for Service Provider...</button>
+      </div>
+    </div>
 
-.top-ruler-row {
-  display: flex; height: 20px; background: #fff; border-bottom: 1px solid #000; z-index: 15; flex-shrink: 0;
-}
-.zero-corner {
-  width: 20px; height: 20px; background: #ece9d8; border-right: 1px solid #000;
-  display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; cursor: move;
-}
-#topRulerCanvas { flex: 1; display: block; cursor: ns-resize; background: #fff; touch-action: manipulation; }
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">View</button>
+      <div class="dropdown">
+        <button onclick="setZoom(1)">Actual Size (100%) <span>Ctrl+1</span></button>
+        <button onclick="setZoom(0.75)">75% Size <span>Ctrl+7</span></button>
+        <button onclick="setZoom(0.5)">50% Size <span>Ctrl+5</span></button>
+        <button onclick="setZoom(2)">200% Size <span>Ctrl+2</span></button>
+        <div class="sep"></div>
+        <button onclick="clearGuides()">Clear Ruler Guides</button>
+        <button onclick="toggleLockGuides()">Lock Guides: <b id="lockGuidesLabel">OFF</b></button>
+        <button onclick="toggleSnap()">Snap to Guides: <b id="snapLabel">ON</b></button>
+      </div>
+    </div>
 
-.desk-middle {
-  flex: 1; min-height: 0; display: flex; overflow: hidden; position: relative; background: #808080;
-}
-.left-ruler-col {
-  width: 20px; background: #fff; border-right: 1px solid #000; z-index: 15; flex-shrink: 0;
-}
-#leftRulerCanvas { display: block; cursor: ew-resize; background: #fff; touch-action: manipulation; }
+    <div class="menu-group">
+      <button class="menu-title" onclick="toggleMenuDropdown(event, this)">Window</button>
+      <div class="dropdown">
+        <button onclick="togglePalette('toolPalette')">Show/Hide Tools</button>
+        <button onclick="togglePalette('controlPalette')">Show/Hide Control Palette</button>
+        <button onclick="openFloatingDock('colors')">Show Colors <span>Ctrl+J</span></button>
+        <button onclick="openFloatingDock('styles')">Show Styles <span>Ctrl+B</span></button>
+        <button onclick="openFloatingDock('layers')">Show Layers <span>Ctrl+8</span></button>
+        <button onclick="openFloatingDock('library')">Show Library</button>
+      </div>
+    </div>
+  </div>
 
-.tool-palette {
-  position: absolute; left: 26px; top: 10px;
-  width: 56px; background: #ece9d8;
-  border-top: 2px solid #fff; border-left: 2px solid #fff;
-  border-right: 2px solid #404040; border-bottom: 2px solid #404040;
-  padding: 2px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
-  z-index: 30; box-shadow: 1px 1px 4px rgba(0,0,0,0.4);
-}
-.palette-grip {
-  grid-column: 1 / -1; height: 11px; background: #0a246a; margin-bottom: 1px; cursor: move;
-}
-.tool-btn {
-  height: 24px; padding: 0; border-top: 1px solid #fff; border-left: 1px solid #fff;
-  border-right: 1px solid #808080; border-bottom: 1px solid #808080;
-  background: #ece9d8; cursor: pointer; font-size: 11.5px; font-weight: bold;
-  display: flex; align-items: center; justify-content: center;
-}
-.tool-btn.special-tool {
-  background: #e0f2fe; color: #0a246a; font-size: 11px;
-}
-.tool-btn.active {
-  background: #fff;
-  border-top: 1px solid #404040; border-left: 1px solid #404040;
-  border-right: 1px solid #fff; border-bottom: 1px solid #fff;
-}
+  <!-- Touch Quick Action Bar -->
+  <div class="touch-strip">
+    <button id="btnMultiTouch" onclick="toggleMultiSelectMode()">+ Multi</button>
+    <button onmousedown="event.preventDefault()" onclick="editSelectedTextNow()">✎ Edit Text</button>
+    <button id="btnPositionBar" onclick="togglePositionDrawer()">⌖ Position</button>
+    <button onclick="duplicateSelected()">⧉ Duplicate</button>
+    <button onclick="saveBundleToFolders()">📁 + Folder</button>
+    <button onclick="openShapesGallery()">❖ Shapes (A-Z)</button>
+    <button onclick="openTreeBuilderModal()">🌳 वंशावळ</button>
+    <button onclick="openBorderFramesModal()">🖼 Borders</button>
+    <button onclick="document.getElementById('quickImageInput').click()">📷 Photo</button>
+    <button onclick="fitBoxToPageMargin()">⬜ Fit Margin</button>
+    <button onclick="undoAction()">↶ Undo</button>
+    <button onclick="deleteSelected()">🗑 Del</button>
+    <button class="btn-changes-export" onclick="exportChangesAll()">⬇ changes.all</button>
+    <button onclick="document.getElementById('loadChangesAllInput').click()">📂 Load .all</button>
+    <button onclick="clearSavedCache()">🧹 Clear Cache</button>
+    <button onclick="saveJSON()">📄 PDF</button>
+  </div>
 
-.pasteboard {
-  flex: 1; min-width: 0; min-height: 0; overflow: auto;
-  display: flex; justify-content: center; align-items: flex-start;
-  padding: 14px 16px 40px 66px; background: #808080;
-}
-.page-stage { transform-origin: top center; transition: transform 0.08s ease; }
-.spread-wrap { display: flex; gap: 0; }
-.page {
-  position: relative; background: #fff; width: 595px; height: 842px;
-  border: 1px solid #000; box-shadow: 3px 3px 0 #404040; overflow: hidden;
-}
-.facing-left { background: #f8fafc; border-right: 2px solid #334155; }
-.margin-box { position: absolute; border: 1.5px solid #e879f9; pointer-events: none; z-index: 1; }
-.column-guide { position: absolute; top: 0; bottom: 0; border-right: 1.5px solid #38bdf8; pointer-events: none; z-index: 1; }
-.ruler-guide-h { position: absolute; left: 0; right: 0; border-top: 1px solid #06b6d4; pointer-events: none; z-index: 2; }
-.ruler-guide-v { position: absolute; top: 0; bottom: 0; border-left: 1px solid #06b6d4; pointer-events: none; z-index: 2; }
-.page-num-badge { display: none; position: absolute; bottom: 10px; right: 14px; font-size: 11px; color: #555; pointer-events: none; z-index: 2; }
-.master-banner { position: absolute; top: 4px; left: 8px; font-size: 10.5px; background: #fef08a; padding: 1px 5px; border: 1px solid #ca8a04; z-index: 5; display: none; }
+  <!-- PixelLab Style Position & 0.1 / 0.10 px Fine Nudge Bar -->
+  <div class="position-drawer" id="positionDrawer" style="display:none;">
+    <div class="pos-block">
+      <span class="pos-lbl">९-पॉइंट स्थान (Page Align):</span>
+      <div class="pos-9-grid">
+        <button onclick="alignSelectedTo9Point('top-left')" title="डावीकडे वर">↖ Top-L</button>
+        <button onclick="alignSelectedTo9Point('top-center')" title="मध्यभागी वर">↑ Top-C</button>
+        <button onclick="alignSelectedTo9Point('top-right')" title="उजवीकडे वर">↗ Top-R</button>
+        <button onclick="alignSelectedTo9Point('mid-left')" title="डावीकडे मध्ये">← Mid-L</button>
+        <button class="center-page-btn" onclick="centerSelectedOnPage()" title="अचूक पानाच्या मध्यभागी">✚ Center on Page</button>
+        <button onclick="alignSelectedTo9Point('mid-right')" title="उजवीकडे मध्ये">→ Mid-R</button>
+        <button onclick="alignSelectedTo9Point('bot-left')" title="डावीकडे खाली">↙ Bot-L</button>
+        <button onclick="alignSelectedTo9Point('bot-center')" title="मध्यभागी खाली">↓ Bot-C</button>
+        <button onclick="alignSelectedTo9Point('bot-right')" title="उजवीकडे खाली">↘ Bot-R</button>
+      </div>
+    </div>
+    <div class="pos-block">
+      <span class="pos-lbl">सूक्ष्म सरकवा (0.1 / 0.10 px):</span>
+      <div class="nudge-row">
+        <select id="nudgeStepSelect" title="सरकवण्याचे अंतर">
+          <option value="0.1" selected>0.1 px</option>
+          <option value="0.10">0.10 px</option>
+          <option value="1">1 px</option>
+          <option value="5">5 px</option>
+        </select>
+        <button onclick="nudgeSelectedFine(-1, 0)" title="डावीकडे">◀</button>
+        <button onclick="nudgeSelectedFine(0, -1)" title="वर">▲</button>
+        <button onclick="nudgeSelectedFine(0, 1)" title="खाली">▼</button>
+        <button onclick="nudgeSelectedFine(1, 0)" title="उजवीकडे">▶</button>
+        <span id="posReadout" class="pos-readout">X: 0.00 | Y: 0.00</span>
+      </div>
+    </div>
+  </div>
 
-.item { position: absolute; cursor: move; z-index: 3; touch-action: none; }
-.item.locked { cursor: default; touch-action: manipulation; user-select: text; }
-.item.selected { outline: 1.5px solid #0055ff; }
-.item.nonprinting { opacity: 0.55; outline: 1px dotted #dc2626; }
-.item.text-wrap { box-shadow: 0 0 0 5px rgba(59,130,246,0.28); }
-.item.masked { overflow: hidden; border: 1.5px dashed #16a34a !important; }
+  <div class="main-desk">
+    <div class="top-ruler-row">
+      <div class="zero-corner" id="zeroCorner" title="Drag to move Zero Point, Tap to Reset">+</div>
+      <canvas id="topRulerCanvas"></canvas>
+    </div>
 
-.text-item { min-width: 54px; min-height: 22px; padding: 4px; white-space: pre-wrap; user-select: none; overflow: hidden; }
-.text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; user-select: text; touch-action: auto; }
-.pm-sel-span { display: inline; }
-.rect-item { width: 150px; height: 95px; }
-.ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
-.polygon-item { width: 120px; height: 120px; }
-.line-item, .cline-item { width: 160px; height: 3px; background: #000; }
+    <div class="desk-middle">
+      <div class="left-ruler-col">
+        <canvas id="leftRulerCanvas"></canvas>
+      </div>
 
-/* Custom SVG Shape Container with Inner Editable Text */
-.customShape-item, .borderFrame-item {
-  width: 140px; height: 110px; display: flex; align-items: center; justify-content: center;
-}
-.shape-svg {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;
-}
-.shape-inner-text {
-  position: relative; z-index: 2; width: 84%; max-height: 84%;
-  text-align: center; font-size: 12px; word-break: break-word;
-  outline: none; pointer-events: none;
-}
-.shape-inner-text[contenteditable="true"] {
-  pointer-events: auto; cursor: text; user-select: text; touch-action: auto;
-  background: rgba(255,255,255,0.75); border: 1px dashed #0055ff; padding: 2px;
-}
+      <!-- Classic 2-Column Floating Toolbox + Shapes & वंशावळ Tools at Bottom -->
+      <div class="tool-palette" id="toolPalette">
+        <div class="palette-grip" id="toolGrip" title="Drag Toolbox"></div>
+        <button class="tool-btn active" data-tool="pointer" title="Pointer Tool">↖</button>
+        <button class="tool-btn" data-tool="text" title="Text Tool">T</button>
+        <button class="tool-btn" data-tool="rotate" title="Rotating Tool">↻</button>
+        <button class="tool-btn" data-tool="crop" title="Cropping Tool">⬔</button>
+        <button class="tool-btn" data-tool="line" title="Line Tool">╱</button>
+        <button class="tool-btn" data-tool="cline" title="Constrained Line">―</button>
+        <button class="tool-btn" data-tool="rect" title="Rectangle Tool">▭</button>
+        <button class="tool-btn" data-tool="rectFrame" title="Rectangle Frame">⌧</button>
+        <button class="tool-btn" data-tool="ellipse" title="Ellipse Tool">○</button>
+        <button class="tool-btn" data-tool="ellipseFrame" title="Ellipse Frame">◎</button>
+        <button class="tool-btn" data-tool="polygon" title="Polygon Tool">⬡</button>
+        <button class="tool-btn" data-tool="polygonFrame" title="Polygon Frame">❖</button>
+        <button class="tool-btn" data-tool="hand" title="Hand Tool">✋</button>
+        <button class="tool-btn" data-tool="zoom" title="Zoom Tool">🔍</button>
+        <!-- New Bottom Row: Shapes Gallery & वंशावळ (Family Tree) Connector -->
+        <button class="tool-btn special-tool" data-tool="shapesGallery" onclick="openShapesGallery()" title="All Shapes (A to Z)">★</button>
+        <button class="tool-btn special-tool" data-tool="familyTree" onclick="openTreeBuilderModal()" title="वंशावळ (Family Tree) Connector">┬┴</button>
+      </div>
 
-/* Family Tree (वंशावळ) Connector Styling */
-.familyTree-item {
-  overflow: visible !important;
-}
-.tree-svg {
-  width: 100%; height: 100%; display: block; pointer-events: none; overflow: visible;
-}
-.tree-tip-plus {
-  position: absolute; width: 20px; height: 20px;
-  transform: translate(-50%, -50%);
-  background: #16a34a; color: #fff; border: 1.5px solid #fff;
-  border-radius: 50%; font-size: 13px; font-weight: bold;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer; z-index: 16; box-shadow: 0 1px 3px rgba(0,0,0,0.45);
-  touch-action: manipulation;
-}
-.tree-tip-plus:active { background: #15803d; transform: translate(-50%, -50%) scale(1.12); }
+      <div class="pasteboard" id="pasteboard">
+        <div class="page-stage" id="pageStage">
+          <div class="spread-wrap">
+            <div class="page facing-left" id="facingLeftPage" style="display:none;">
+              <div class="margin-box" id="leftMarginBox"></div>
+              <div class="page-num-badge" id="leftPageNumBadge"></div>
+            </div>
+            <div class="page" id="page">
+              <div class="master-banner" id="masterBanner">MASTER PAGE (L / R)</div>
+              <div class="margin-box" id="marginBox"></div>
+              <div class="page-num-badge" id="pageNumBadge"></div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-/* Independent Left/Right Span & Stub Handles for Family Tree */
-.tree-span-handle {
-  position: absolute; width: 15px; height: 15px;
-  background: #f59e0b; border: 2px solid #fff; border-radius: 50%;
-  z-index: 17; touch-action: none; box-shadow: 0 1px 3px rgba(0,0,0,0.4);
-}
-.tree-stub-handle {
-  position: absolute; left: 50%; transform: translateX(-50%);
-  width: 28px; height: 12px; background: #7c3aed; color: #fff;
-  border: 1.5px solid #fff; border-radius: 6px; font-size: 9px;
-  display: flex; align-items: center; justify-content: center;
-  z-index: 17; cursor: ns-resize; touch-action: none;
-}
+      <div class="story-editor" id="storyEditor" style="display:none;">
+        <div class="story-header">
+          <b>Story Editor (Ctrl+E)</b>
+          <button onclick="toggleStoryView()">Return to Layout</button>
+        </div>
+        <textarea id="storyTextarea"></textarea>
+      </div>
 
-.frame-item {
-  width: 160px; height: 110px; border: 1.5px dashed #2563eb;
-  display: flex; align-items: center; justify-content: center; text-align: center;
-  font-size: 12px; color: #1e40af; background: rgba(59,130,246,0.04); padding: 4px;
-}
-.frame-item[contenteditable="true"] { user-select: text; touch-action: auto; }
-.image-item { width: 180px; height: 130px; object-fit: contain; }
-.table-item table { width: 100%; height: 100%; border-collapse: collapse; background: #fff; }
-.table-item td { border: 1px solid #000; padding: 3px; font-size: 12px; user-select: text; }
+      <div class="floating-dock" id="floatingDock" style="display:none;">
+        <div class="dock-header">
+          <span id="dockTitle">Colors</span>
+          <button onclick="document.getElementById('floatingDock').style.display='none'">✕</button>
+        </div>
+        <div class="dock-tabs">
+          <button onclick="openFloatingDock('colors')">Colors</button>
+          <button onclick="openFloatingDock('styles')">Styles</button>
+          <button onclick="openFloatingDock('layers')">Layers</button>
+          <button onclick="openFloatingDock('library')">Library</button>
+        </div>
+        <div class="dock-body" id="dockBody"></div>
+      </div>
+    </div>
+  </div>
 
-/* Finger-Friendly 14px Resize Handles */
-.sel-handle {
-  position: absolute; width: 14px; height: 14px; background: #0055ff;
-  border: 2px solid #fff; border-radius: 2px; z-index: 14; touch-action: none;
-}
-.h-nw { left: -7px; top: -7px; cursor: nwse-resize; }
-.h-n  { left: 50%; top: -7px; transform: translateX(-50%); cursor: ns-resize; }
-.h-ne { right: -7px; top: -7px; cursor: nesw-resize; }
-.h-e  { right: -7px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
-.h-se { right: -7px; bottom: -7px; cursor: nwse-resize; }
-.h-s  { left: 50%; bottom: -7px; transform: translateX(-50%); cursor: ns-resize; }
-.h-sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
-.h-w  { left: -7px; top: 50%; transform: translateY(-50%); cursor: ew-resize; }
+  <!-- Control Palette -->
+  <div class="control-palette" id="controlPalette">
+    <div class="cp-grip"></div>
+    <div class="cp-mode-col">
+      <button class="cp-tab active" id="btnCharView" onclick="switchCpView('char')">T</button>
+      <button class="cp-tab" id="btnParaView" onclick="switchCpView('para')">¶</button>
+    </div>
 
-.windowshade-top, .windowshade-bot {
-  position: absolute; left: 50%; transform: translateX(-50%); width: 24px; height: 8px;
-  background: #fff; border: 1px solid #000; z-index: 12; font-size: 8px; line-height: 7px; text-align: center;
-}
-.windowshade-top { top: -9px; pointer-events: none; }
-.windowshade-bot { bottom: -9px; cursor: pointer; }
-.windowshade-bot.overflow { background: #dc2626; color: #fff; }
+    <div class="proxy-box" title="Reference Proxy">
+      <div class="proxy-dot active" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+      <div class="proxy-dot" onclick="selectProxyDot(this)"></div>
+    </div>
 
-.story-editor { flex: 1; display: flex; flex-direction: column; background: #fff; padding: 10px; }
-.story-header { display: flex; justify-content: space-between; align-items: center; background: #ece9d8; padding: 4px 8px; border: 1px solid #808080; font-size: 11.5px; }
-.story-editor textarea { flex: 1; width: 100%; margin-top: 6px; padding: 10px; font-size: 14px; line-height: 1.5; user-select: text; }
+    <div class="cp-view" id="cpCharView">
+      <div class="cp-stack">
+        <div class="cp-row">
+          <select id="fontFamily" onchange="applyFormat()">
+            <optgroup id="zipGroup_shreelipi" label="shreelipi.ttf.zip">
+              <option value="Shreelipi_0714">Shreelipi_0714</option>
+            </optgroup>
+            <optgroup id="zipGroup_shivaji" label="shivaji.ttf.zip"></optgroup>
+            <optgroup id="zipGroup_krutidev" label="krutidev.ttf.zip"></optgroup>
+            <optgroup id="zipGroup_kiran" label="kiran.ttf.zip"></optgroup>
+            <optgroup id="zipGroup_dvbw" label="dvbw.ttf.zip"></optgroup>
+            <optgroup label="Unicode मालिका">
+              <option value="'Noto Sans Devanagari', Mangal, sans-serif" selected>Noto Sans Devanagari (मराठी)</option>
+              <option value="'Mukta', sans-serif">Mukta (मुक्ता मराठी)</option>
+              <option value="'Tiro Devanagari Marathi', serif">Tiro Devanagari Marathi</option>
+              <option value="Mangal, Kokila, sans-serif">Mangal / Kokila</option>
+            </optgroup>
+          </select>
+          <button type="button" id="autoConvertBtn" class="auto-convert-btn is-on" aria-pressed="true" onmousedown="event.preventDefault()" onclick="toggleAutoConvert()">Auto-Convert: ON</button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('bold')"><b>B</b></button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('italic')"><i>I</i></button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('underline')"><u>U</u></button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="toggleProp('reverse')">R</button>
+        </div>
+        <div class="cp-row">
+          <label>Size:<input type="number" id="fontSize" value="12" min="6" max="140" onchange="applyFormat()" /></label>
+          <div class="quick-size-strip">
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(8)">8</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(10)">10</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(11)">11</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(12)">12</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(14)">14</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(16)">16</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(18)">18</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="setQuickFontSize(24)">24</button>
+          </div>
+          <label title="सिलेक्ट केलेल्या ओळींमधील उभे अंतर">Lead:
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('lead', -1)">−</button>
+            <input type="number" id="lineLeading" value="14.4" step="0.5" min="4" max="200" oninput="applySelectionSpacing('lead', this.value)" onchange="applySelectionSpacing('lead', this.value)" />
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('lead', 1)">+</button>
+          </label>
+          <label title="सिलेक्ट केलेल्या ओळीतील शब्दांमधील सारखे अंतर (px)">Word:
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('word', -1)">−</button>
+            <input type="number" id="wordSpacingInput" value="0" step="0.5" min="-20" max="150" oninput="applySelectionSpacing('word', this.value)" onchange="applySelectionSpacing('word', this.value)" />
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('word', 1)">+</button>
+          </label>
+          <label title="सिलेक्ट केलेल्या शब्द/ओळीतील अक्षरांमधील अंतर (px)">Char:
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('char', -0.2)">−</button>
+            <input type="number" id="charSpacingInput" value="0" step="0.1" min="-10" max="80" oninput="applySelectionSpacing('char', this.value)" onchange="applySelectionSpacing('char', this.value)" />
+            <button type="button" class="mini-adj" onmousedown="event.preventDefault()" onclick="stepSpacing('char', 0.2)">+</button>
+          </label>
+          <label>Track:<select id="trackPreset" onchange="applyTracking()">
+            <option value="0">Normal</option>
+            <option value="-1">Tight</option>
+            <option value="1.5">Loose</option>
+            <option value="3">Very Loose</option>
+          </select></label>
+        </div>
+      </div>
+    </div>
 
-.floating-dock {
-  position: absolute; right: 10px; top: 10px; width: 270px; max-height: 68vh;
-  background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
-  box-shadow: 2px 2px 6px rgba(0,0,0,0.4); display: flex; flex-direction: column; z-index: 35;
-}
-.dock-header { background: #0a246a; color: #fff; padding: 2px 6px; font-size: 11px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
-.dock-header button { background: #ece9d8; border: 1px solid #000; font-size: 11px; cursor: pointer; padding: 0 5px; }
-.dock-tabs { display: flex; background: #dcd8c4; border-bottom: 1px solid #808080; }
-.dock-tabs button { flex: 1; border: none; background: none; padding: 5px 2px; font-size: 10.5px; cursor: pointer; font-weight: bold; }
-.dock-body { padding: 8px; overflow-y: auto; font-size: 11.5px; }
-.panel-box { background: #fff; border: 1px solid #bbb; padding: 6px; margin-bottom: 6px; }
-.panel-box h4 { margin: 0 0 4px; font-size: 12px; color: #0a246a; }
-.swatch-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 6px 0; }
-.swatch { height: 22px; border: 1px solid #000; cursor: pointer; }
-.list-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 5px; border: 1px solid #ccc; margin-bottom: 3px; }
+    <div class="cp-view" id="cpParaView" style="display:none;">
+      <div class="cp-stack">
+        <div class="cp-row">
+          <button onclick="setAlign('left')">⫷</button>
+          <button onclick="setAlign('center')">⫶</button>
+          <button onclick="setAlign('right')">⫸</button>
+          <button onclick="setAlign('justify')">☰</button>
+        </div>
+        <div class="cp-row">
+          <label>Left:<input type="number" id="pLeftInd" value="0" onchange="applyParaProps()" /></label>
+          <label>First:<input type="number" id="pFirstInd" value="0" onchange="applyParaProps()" /></label>
+          <label>Before:<input type="number" id="pSpaceBefore" value="0" onchange="applyParaProps()" /></label>
+        </div>
+      </div>
+    </div>
 
-/* Shapes Gallery Grid */
-.cat-tabs {
-  display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px;
-}
-.cat-tabs button {
-  padding: 4px 8px; font-size: 11px; font-weight: bold; cursor: pointer;
-  background: #dcd8c4; border: 1px solid #666; border-radius: 3px;
-}
-.cat-tabs button.active {
-  background: #0a246a; color: #fff;
-}
-.shapes-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-  max-height: 52vh; overflow-y: auto; padding: 4px; background: #fff; border: 1px solid #808080;
-}
-.shape-card {
-  border: 1px solid #ccc; border-radius: 4px; padding: 6px 4px;
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  cursor: pointer; background: #f8fafc; text-align: center;
-}
-.shape-card:active, .shape-card:hover {
-  background: #dbeafe; border-color: #2563eb;
-}
-.shape-card svg {
-  width: 38px; height: 32px;
-}
-.shape-card span {
-  font-size: 10px; font-weight: bold; color: #1e293b; line-height: 1.15;
-}
+    <div class="cp-stack">
+      <div class="cp-row">
+        <label>X:<input type="number" id="objX" step="0.1" value="0" onchange="applyPos()" /></label>
+        <label>W:<input type="number" id="objW" value="100" onchange="applyDimensions()" /></label>
+        <label>Rot:<input type="number" id="rotateDeg" value="0" onchange="applyFormat()" /></label>
+      </div>
+      <div class="cp-row">
+        <label>Y:<input type="number" id="objY" step="0.1" value="0" onchange="applyPos()" /></label>
+        <label>H:<input type="number" id="objH" value="100" onchange="applyDimensions()" /></label>
+        <label>Skew:<input type="number" id="skewDeg" value="0" onchange="applyFormat()" /></label>
+      </div>
+    </div>
+  </div>
 
-/* Always-Visible Control Palette */
-.control-palette {
-  background: #ece9d8; border-top: 2px solid #fff; border-bottom: 1px solid #808080;
-  padding: 3px 6px; display: flex; align-items: center; gap: 6px; font-size: 11px;
-  overflow-x: auto; flex-shrink: 0; z-index: 25;
-}
-.cp-grip { width: 6px; height: 34px; background: #0a246a; flex-shrink: 0; }
-.cp-mode-col { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-.cp-tab { width: 24px; height: 17px; padding: 0; font-size: 11px; font-weight: bold; background: #dcd8c4; border: 1px solid #808080; cursor: pointer; }
-.cp-tab.active { background: #fff; border-color: #000; }
+  <!-- Bottom Page Bar (L & R Master + L: ON/OFF & R: ON/OFF + Blank Main Page + Side-by-Side Folders) -->
+  <div class="page-bar">
+    <div class="master-pair">
+      <button class="pm-page-icon master-icon" id="btnMasterL" onclick="switchToMaster('L')" title="Left Master Page (L) उघडा">L</button>
+      <button class="pm-page-icon master-icon" id="btnMasterR" onclick="switchToMaster('R')" title="Right Master Page (R) उघडा">R</button>
+      <button class="master-toggle-btn" id="btnToggleMasterL" onclick="togglePageMaster('L')" title="सध्याच्या पानावर L मास्टर चालू/बंद करा">L: OFF</button>
+      <button class="master-toggle-btn" id="btnToggleMasterR" onclick="togglePageMaster('R')" title="सध्याच्या पानावर R मास्टर चालू/बंद करा">R: OFF</button>
+    </div>
+    <button class="page-nav-btn" onclick="prevPage()">◀</button>
+    <div class="page-tabs-scroll" id="pageTabs"></div>
+    <button class="page-nav-btn" onclick="nextPage()">▶</button>
+    <button class="page-nav-btn" onclick="addPage()">+ Page</button>
+    <div class="page-tabs-scroll" id="changeFoldersBar"></div>
+    <select id="zoomSelect" onchange="setZoom(this.value)">
+      <option value="0.5">50%</option>
+      <option value="0.75">75%</option>
+      <option value="1" selected>100%</option>
+      <option value="1.5">150%</option>
+      <option value="2">200%</option>
+    </select>
+  </div>
 
-.proxy-box {
-  display: grid; grid-template-columns: repeat(3, 7px); gap: 3px; padding: 3px;
-  background: #fff; border: 1px solid #808080; flex-shrink: 0;
-}
-.proxy-dot { width: 7px; height: 7px; background: #94a3b8; cursor: pointer; }
-.proxy-dot.active { background: #dc2626; }
+  <!-- Long-Press Context Menu -->
+  <div class="context-menu" id="contextMenu" style="display:none;">
+    <div class="cm-header">
+      <span id="cmTitle">Object Controls</span>
+      <button class="cm-close" onclick="hideContextMenu()">✕</button>
+    </div>
+    <div class="cm-dim-box">
+      <div class="cm-dim-row">
+        <span>Width:</span>
+        <div class="stepper">
+          <button onclick="nudgeBoxSize('w', -10)">−</button>
+          <input type="number" id="cmWidthInput" onchange="setBoxSizeDirect('w', this.value)" />
+          <button onclick="nudgeBoxSize('w', 10)">+</button>
+        </div>
+      </div>
+      <div class="cm-dim-row">
+        <span>Height:</span>
+        <div class="stepper">
+          <button onclick="nudgeBoxSize('h', -10)">−</button>
+          <input type="number" id="cmHeightInput" onchange="setBoxSizeDirect('h', this.value)" />
+          <button onclick="nudgeBoxSize('h', 10)">+</button>
+        </div>
+      </div>
+    </div>
+    <button class="cm-highlight" onclick="fitBoxToPageMargin(); hideContextMenu();">⬜ Fit to Page Margin (Pink)</button>
+    <button class="cm-highlight-col" onclick="fitBoxToColumnMargin(); hideContextMenu();">▥ Fit to Column Margin</button>
+    <button onclick="centerSelectedOnPage(); hideContextMenu();">✚ Center on Page</button>
+    <button onclick="duplicateSelected(); hideContextMenu();">⧉ Duplicate</button>
+    <button id="cmEditShapeTextBtn" onclick="editShapeTextNow(); hideContextMenu();">✎ Write Text Inside Shape</button>
+    <button id="cmTreeConfigBtn" style="display:none;" onclick="openTreeBuilderModal(true); hideContextMenu();">🌳 Edit वंशावळ Branches / Stubs</button>
+    <button onclick="arrangeItem('back'); hideContextMenu();">⬇ Send Behind Text (Back)</button>
+    <button onclick="arrangeItem('front'); hideContextMenu();">⬆ Bring to Front</button>
+    <button onclick="toggleLock(); hideContextMenu();">🔒 Lock / Unlock</button>
+    <button onclick="openFillStrokeModal(); hideContextMenu();">🎨 Fill & Stroke Color</button>
+    <button onclick="deleteSelected(); hideContextMenu();">🗑 Delete</button>
+  </div>
 
-.cp-view { display: flex; align-items: center; gap: 6px; }
-.cp-stack { display: flex; flex-direction: column; gap: 2px; }
-.cp-row { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.control-palette input[type="number"] { width: 46px; font-size: 11px; padding: 1px 2px; }
-.control-palette select { font-size: 11px; padding: 1px 2px; max-width: 195px; }
-.control-palette button { font-size: 11px; padding: 2px 6px; cursor: pointer; background: #f5f4ea; border: 1px solid #808080; }
-.control-palette button.auto-convert-btn.is-on { background: #15803d; color: #fff; border-color: #14532d; font-weight: bold; }
-.control-palette button.auto-convert-btn:not(.is-on) { background: #e5e7eb; color: #374151; font-weight: bold; }
-.control-palette button.mini-adj { padding: 1px 5px; font-weight: bold; min-width: 18px; }
-.quick-size-strip { display: inline-flex; gap: 2px; }
-.quick-size-strip button { padding: 1px 4px; font-size: 10px; font-weight: bold; }
+  <!-- Universal Modal -->
+  <div class="modal-backdrop" id="universalModal">
+    <div class="modal" id="modalContent"></div>
+  </div>
 
-/* Always-Visible Page Bar with L | R Master Pair, L: ON/OFF, R: ON/OFF & Side-by-Side Folders */
-.page-bar {
-  background: #ece9d8; border-top: 1px solid #808080;
-  padding: 2px 6px; display: flex; align-items: center; gap: 4px;
-  height: 30px; overflow-x: auto; flex-shrink: 0; z-index: 25;
-}
-.master-pair { display: flex; gap: 3px; margin-right: 4px; flex-shrink: 0; align-items: center; }
-.master-toggle-btn {
-  height: 22px; padding: 0 6px; font-size: 10px; font-weight: bold;
-  background: #e5e7eb; color: #374151; border: 1px solid #6b7280;
-  border-radius: 3px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
-}
-.master-toggle-btn.on {
-  background: #15803d; color: #fff; border-color: #14532d;
-}
-.page-tabs-scroll { display: flex; gap: 3px; align-items: center; }
-.pm-page-icon {
-  position: relative; min-width: 24px; height: 22px; padding: 0 5px;
-  background: #fff; color: #000; border: 1px solid #000;
-  font-size: 11px; font-weight: bold; cursor: pointer; flex-shrink: 0;
-  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 0 100%);
-}
-.pm-page-icon::after {
-  content: ''; position: absolute; top: 0; right: 0; width: 5px; height: 5px;
-  background: #ccc; border-left: 1px solid #000; border-bottom: 1px solid #000;
-}
-.pm-page-icon.active { background: #000; color: #fff; }
-.pm-folder-tab {
-  background: #fef3c7; border: 1px solid #b45309; color: #78350f;
-  height: 22px; padding: 0 7px; font-size: 10.5px; font-weight: bold;
-  cursor: pointer; border-radius: 3px; white-space: nowrap; flex-shrink: 0;
-}
-.pm-folder-tab.active { background: #b45309; color: #fff; }
-.master-icon { background: #dcd8c4; }
-.master-icon.active { background: #000; color: #fff; }
-.page-nav-btn { height: 22px; padding: 0 7px; font-size: 11px; background: #ece9d8; border: 1px solid #808080; cursor: pointer; font-weight: bold; flex-shrink: 0; }
+  <input type="file" id="openFileInput" accept=".json,.pmd" style="display:none;" onchange="loadJSON(event)" />
+  <input type="file" id="loadChangesAllInput" accept=".all,.json" style="display:none;" onchange="loadChangesAllFromFile(event)" />
+  <input type="file" id="placeFileInput" accept=".txt,.csv,.json,image/*" style="display:none;" onchange="placeExternalFile(event)" />
+  <input type="file" id="quickImageInput" accept="image/*" style="display:none;" onchange="placeExternalFile(event)" />
 
-.modal-backdrop {
-  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-  justify-content: center; align-items: center; z-index: 120;
-}
-.modal {
-  background: #ece9d8; border: 2px solid #fff; outline: 1px solid #404040;
-  padding: 12px; width: 410px; max-width: 95vw; max-height: 90vh; overflow-y: auto; font-size: 12px;
-}
-.modal h3 { margin: 0 0 8px; font-size: 13.5px; border-bottom: 1px solid #808080; padding-bottom: 4px; }
-.modal-row { display: flex; justify-content: space-between; margin-bottom: 7px; align-items: center; gap: 8px; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
-
-.tab-ruler-bar { position: relative; height: 24px; background: #fff; border: 1px solid #000; margin: 8px 0; cursor: pointer; }
-.tab-stop-pin { position: absolute; top: 2px; width: 10px; height: 18px; background: #0a246a; color: #fff; font-size: 9px; text-align: center; line-height: 18px; transform: translateX(-50%); }
-.sort-thumb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
-.sort-thumb { background: #fff; border: 1px solid #000; padding: 12px 4px; text-align: center; font-weight: bold; cursor: grab; }
-
-@media print {
-  .titlebar, .menubar, .touch-strip, .position-drawer, .top-ruler-row, .left-ruler-col, .tool-palette, .control-palette, .page-bar, .floating-dock, .sel-handle, .windowshade-top, .windowshade-bot, .ruler-guide-h, .ruler-guide-v, .context-menu, .page-num-badge, .margin-box, .column-guide, .master-banner, .tree-tip-plus, .tree-span-handle, .tree-stub-handle, .mini-adj { display: none !important; }
-  body, .main-desk, .desk-middle, .pasteboard, .page-stage, .spread-wrap { background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; height: auto !important; display: block !important; transform: none !important; }
-  .page { box-shadow: none !important; border: none !important; margin: 0 auto !important; }
-  .item { outline: none !important; border-color: transparent !important; box-shadow: none !important; }
-  .text-item, .frame-item { border: none !important; outline: none !important; background: transparent !important; }
-  .item.nonprinting { display: none !important; }
-}
+  <script src="app.js"></script>
+</body>
+</html>
