@@ -229,11 +229,12 @@
         <canvas id="leftRulerCanvas"></canvas>
       </div>
 
-      <!-- Classic 2-Column Floating Toolbox + Shapes & वंशावळ Tools at Bottom -->
+      <!-- Classic 2-Column Floating Toolbox + Font Tool Below Arrow & Text -->
       <div class="tool-palette" id="toolPalette">
         <div class="palette-grip" id="toolGrip" title="Drag Toolbox"></div>
         <button class="tool-btn active" data-tool="pointer" title="Pointer Tool">↖</button>
         <button class="tool-btn" data-tool="text" title="Text Tool">T</button>
+        <button class="tool-btn special-tool" data-tool="fontTool" id="btnFontTool" onclick="toggleSpecialFontPanel(event)" title="Font Tool (ON/OFF & Special Fonts)">F</button>
         <button class="tool-btn" data-tool="rotate" title="Rotating Tool">↻</button>
         <button class="tool-btn" data-tool="crop" title="Cropping Tool">⬔</button>
         <button class="tool-btn" data-tool="line" title="Line Tool">╱</button>
@@ -246,9 +247,17 @@
         <button class="tool-btn" data-tool="polygonFrame" title="Polygon Frame">❖</button>
         <button class="tool-btn" data-tool="hand" title="Hand Tool">✋</button>
         <button class="tool-btn" data-tool="zoom" title="Zoom Tool">🔍</button>
-        <!-- New Bottom Row: Shapes Gallery & वंशावळ (Family Tree) Connector -->
         <button class="tool-btn special-tool" data-tool="shapesGallery" onclick="openShapesGallery()" title="All Shapes (A to Z)">★</button>
         <button class="tool-btn special-tool" data-tool="familyTree" onclick="openTreeBuilderModal()" title="वंशावळ (Family Tree) Connector">┬┴</button>
+      </div>
+
+      <!-- Special Font Tool Panel (Top ON/OFF + Serial 1-45 Font List) -->
+      <div class="special-font-panel" id="specialFontPanel" style="display:none;">
+        <div class="sfp-top">
+          <button type="button" id="btnSpecialFontToggle" class="sfp-toggle-btn" onclick="toggleSpecialFontMaster()">OFF</button>
+          <button type="button" class="sfp-close-btn" onclick="document.getElementById('specialFontPanel').style.display='none'">✕</button>
+        </div>
+        <div class="sfp-list" id="specialFontList"></div>
       </div>
 
       <div class="pasteboard" id="pasteboard">
