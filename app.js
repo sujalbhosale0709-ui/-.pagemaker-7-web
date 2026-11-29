@@ -81,10 +81,16 @@ let savedTextRange = null; // सिलेक्ट केलेल्या अ
 let pinnedContextMenuPos = null; // टूलबॉक्स एका जागी स्थिर ठेवण्यासाठी
 
 /* =========================================================
-   ALLFONT DIRECT TTF + ZIP LOADER & AUTO FONT CONVERSION
+   ALLFONT DIRECT TTF + ZIP LOADER & NON-UNICODE KEY-MAPPING
    ========================================================= */
 const DIRECT_TTF_SOURCES = [
-  { url: 'allfont/Shreelipi_0714.TTF', groupId: 'zipGroup_shreelipi', name: 'Font30714' }
+  { url: 'allfont/newlipi220709.TTF', groupId: 'zipGroup_newlipi', name: 'newlipi220709', legacy: true },
+  { url: 'allfont/ARJUN_TH.TTF', groupId: 'zipGroup_newlipi', name: 'ARJUN_TH', legacy: true },
+  { url: 'allfont/ARJUN_WD.TTF', groupId: 'zipGroup_newlipi', name: 'ARJUN_WD', legacy: true },
+  { url: 'allfont/Marathi Sharada Normal.ttf', groupId: 'zipGroup_newlipi', name: 'Marathi Sharada Normal', legacy: true },
+  { url: 'allfont/Marathi-Kanak Normal.ttf', groupId: 'zipGroup_newlipi', name: 'Marathi-Kanak Normal', legacy: true },
+  { url: 'allfont/Priya.ttf', groupId: 'zipGroup_newlipi', name: 'Priya', legacy: true },
+  { url: 'allfont/Shreelipi_0714.TTF', groupId: 'zipGroup_shreelipi', name: 'Font30714', legacy: true }
 ];
 
 const ALLFONT_ZIP_SOURCES = [
@@ -96,6 +102,24 @@ const ALLFONT_ZIP_SOURCES = [
 ];
 
 const registeredFontSet = new Set();
+
+function isLegacyNonUnicodeFont(fontFamilyStr) {
+  if (!fontFamilyStr) return false;
+  const f = String(fontFamilyStr).toLowerCase();
+  return (
+    f.includes('newlipi') ||
+    f.includes('arjun') ||
+    f.includes('sharada') ||
+    f.includes('kanak') ||
+    f.includes('priya') ||
+    f.includes('30714') ||
+    f.includes('shreelipi') ||
+    f.includes('shivaji') ||
+    f.includes('krutidev') ||
+    f.includes('kiran') ||
+    f.includes('dvbw')
+  );
+}
 
 const ROMAN_CONJUNCTS = [
   ['ksh', 'क्ष'], ['gy', 'ज्ञ'], ['dny', 'ज्ञ'], ['sh', 'श'], ['ch', 'छ'],
@@ -192,13 +216,14 @@ function romanWordToDevanagari(word) {
   return out;
 }
 
-// blur वर मजकूर न बदलता युनिकोड (रोमन -> मराठी) जसाच्या तसा राहतो
-function autoConvertForSelectedFont(text) {
+// नॉन-युनिकोड फॉन्ट निवडलेला असल्यास कीबोर्डचा मजकूर जसाच्या तसा राहतो; फक्त युनिकोड फॉन्टसाठी रोमन->मराठी होते
+function autoConvertForSelectedFont(text, fontFamilyStr) {
   if (!text) return '';
+  if (isLegacyNonUnicodeFont(fontFamilyStr)) return text;
   return text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
 }
 
-function appendFontOptionToGroup(groupId, fontName) {
+function appendFontOptionToGroup(groupId, fontName, isLegacy = false) {
   const sel = document.getElementById('fontFamily');
   const grp = document.getElementById(groupId);
   if (!sel || !grp || !fontName) return;
@@ -207,7 +232,9 @@ function appendFontOptionToGroup(groupId, fontName) {
   registeredFontSet.add(key);
 
   const opt = document.createElement('option');
-  opt.value = `'${fontName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+  opt.value = isLegacy
+    ? `'${fontName}', sans-serif`
+    : `'${fontName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
   opt.textContent = fontName;
   grp.appendChild(opt);
 }
@@ -218,26 +245,27 @@ function extractCleanFontName(entryName) {
   return leaf;
 }
 
-async function registerExtractedFont(cleanName, arrayBuffer, groupId) {
+async function registerExtractedFont(cleanName, arrayBuffer, groupId, isLegacy = false) {
   if (!cleanName) return;
   try {
     const face = new FontFace(cleanName, arrayBuffer);
     await face.load();
     document.fonts.add(face);
-    appendFontOptionToGroup(groupId, cleanName);
+    appendFontOptionToGroup(groupId, cleanName, isLegacy);
   } catch {
-    appendFontOptionToGroup(groupId, cleanName);
+    appendFontOptionToGroup(groupId, cleanName, isLegacy);
   }
 }
 
 async function loadDirectTtfFonts() {
   for (const src of DIRECT_TTF_SOURCES) {
     try {
-      const resp = await fetch(`${src.url}?v=${Date.now()}`, { cache: 'no-store' });
+      const encodedUrl = encodeURI(src.url);
+      const resp = await fetch(`${encodedUrl}?v=${Date.now()}`, { cache: 'no-store' });
       if (!resp.ok) continue;
       const buf = await resp.arrayBuffer();
       const cleanName = src.name || extractCleanFontName(src.url);
-      await registerExtractedFont(cleanName, buf, src.groupId);
+      await registerExtractedFont(cleanName, buf, src.groupId, !!src.legacy);
     } catch {}
   }
 }
@@ -261,7 +289,7 @@ async function loadSingleZipFonts(src) {
         const cleanName = extractCleanFontName(entry.name);
         if (!cleanName) return;
         const fontBuf = await entry.async('arraybuffer');
-        await registerExtractedFont(cleanName, fontBuf, src.groupId);
+        await registerExtractedFont(cleanName, fontBuf, src.groupId, true);
       }));
     }
   } catch {}
@@ -817,7 +845,7 @@ function startDirectMarginTextBox() {
       y: box.y,
       w: box.w,
       h: box.h,
-      font: document.getElementById('fontFamily').value || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif",
+      font: document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif",
       size: parseFloat(document.getElementById('fontSize').value) || 14,
       leading: parseFloat(document.getElementById('lineLeading').value) || 18,
       tracking: parseFloat(document.getElementById('charSpacingInput').value) || 0,
@@ -1293,7 +1321,7 @@ function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
     y,
     w: boxW,
     h: boxH,
-    font: "'Font30714', 'Noto Sans Devanagari', Mangal, 'Times New Roman', serif",
+    font: document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif",
     size: 11,
     leading: 13.5,
     z: getActiveItems().length + 5,
@@ -1786,7 +1814,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     const inner = el.querySelector('.shape-inner-text');
     if (item.richHtml) inner.innerHTML = item.richHtml;
     inner.style.color = strokeCol;
-    inner.style.fontFamily = item.font || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
+    inner.style.fontFamily = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
@@ -1807,7 +1835,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         const nextFocus = ev.relatedTarget;
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) return;
         inner.contentEditable = 'false';
-        inner.style.fontFamily = item.font || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
+        inner.style.fontFamily = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
         if (!isLocked) {
           item.text = inner.textContent;
           item.richHtml = inner.innerHTML;
@@ -1890,14 +1918,14 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     html += '</table>';
     el.innerHTML = html;
   } else if (isTextBox) {
-    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
+    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
     if (item.richHtml && !isMasterGhost && !el.isContentEditable) {
       el.innerHTML = item.richHtml;
     } else {
       let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
       if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
       if (!isMasterGhost && !el.isContentEditable) {
-        displayTxt = autoConvertForSelectedFont(displayTxt);
+        displayTxt = autoConvertForSelectedFont(displayTxt, activeFontName);
       }
       el.textContent = displayTxt;
     }
@@ -1955,7 +1983,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
           return;
         }
         el.contentEditable = 'false';
-        const lockedFont = item.font || document.getElementById('fontFamily').value || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
+        const lockedFont = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
         el.style.fontFamily = lockedFont;
         if (!isLocked) {
           item.text = el.textContent;
