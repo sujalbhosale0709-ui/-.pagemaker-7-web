@@ -351,7 +351,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .cp-stack { display: flex; flex-direction: column; gap: 2px; }
 .cp-row { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .control-palette input[type="number"] { width: 46px; font-size: 11px; padding: 1px 2px; }
-.control-palette select { font-size: 11px; padding: 1px 2px; max-width: 190px; }
+.control-palette select { font-size: 11px; padding: 1px 2px; max-width: 195px; }
 .control-palette button { font-size: 11px; padding: 2px 6px; cursor: pointer; background: #f5f4ea; border: 1px solid #808080; }
 .control-palette button.auto-convert-btn.is-on { background: #15803d; color: #fff; border-color: #14532d; font-weight: bold; }
 .control-palette button.auto-convert-btn:not(.is-on) { background: #e5e7eb; color: #374151; font-weight: bold; }
