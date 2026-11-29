@@ -6,8 +6,7 @@
 .pagemaker-textbox,
 .pagemaker-textbox:focus,
 .pagemaker-textbox * {
-    font-family: 'Font30714', sans-serif !important;
-    font-size: 20px;
+    font-family: 'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif !important;
 }
 
 * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
