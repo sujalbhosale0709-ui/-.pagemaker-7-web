@@ -167,6 +167,7 @@
   <div class="touch-strip">
     <button id="btnMultiTouch" onclick="toggleMultiSelectMode()">+ Multi</button>
     <button onmousedown="event.preventDefault()" onclick="editSelectedTextNow()">✎ Edit Text</button>
+    <button onmousedown="event.preventDefault()" onclick="startDirectMarginTextBox()">▭ Margin Box</button>
     <button id="btnPositionBar" onclick="togglePositionDrawer()">⌖ Position</button>
     <button onclick="duplicateSelected()">⧉ Duplicate</button>
     <button onclick="saveBundleToFolders()">📁 + Folder</button>
@@ -422,10 +423,10 @@
     </select>
   </div>
 
-  <!-- Long-Press Context Menu -->
+  <!-- Long-Press Context Menu (Drag to Pin at Any Position) -->
   <div class="context-menu" id="contextMenu" style="display:none;">
-    <div class="cm-header">
-      <span id="cmTitle">Object Controls</span>
+    <div class="cm-header" id="cmDragGrip" title="ओढून एका जागी स्थिर ठेवा">
+      <span id="cmTitle">Object Controls (Drag)</span>
       <button class="cm-close" onclick="hideContextMenu()">✕</button>
     </div>
     <div class="cm-dim-box">
