@@ -191,7 +191,7 @@ function romanWordToDevanagari(word) {
   return out;
 }
 
-// blur वर मजकूर न बदलता जसाच्या तसा (रोमन -> मराठी) आणि निवडलेल्या फॉन्टच्या स्टाईलमध्ये राहतो
+// blur वर मजकूर न बदलता युनिकोड (रोमन -> मराठी) जसाच्या तसा राहतो
 function autoConvertForSelectedFont(text) {
   if (!text) return '';
   return text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
@@ -1814,7 +1814,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     html += '</table>';
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
-    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
+    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
     if (item.richHtml && !isMasterGhost && !el.isContentEditable) {
       el.innerHTML = item.richHtml;
     } else {
