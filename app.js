@@ -329,7 +329,7 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
-// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे
+// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे (कोणताही बॉक्स सिलेक्ट नसला तरी निळ्या कर्सर सिलेक्शनवरून लागू होईल)
 document.addEventListener('selectionchange', () => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -337,7 +337,7 @@ document.addEventListener('selectionchange', () => {
   const container = range.commonAncestorContainer.nodeType === 1
     ? range.commonAncestorContainer
     : range.commonAncestorContainer.parentElement;
-  if (container && container.closest && container.closest('[contenteditable="true"]')) {
+  if (container && container.closest && (container.closest('[contenteditable="true"]') || container.closest('.pagemaker-textbox') || container.closest('.shape-inner-text'))) {
     savedTextRange = range.cloneRange();
   }
 });
@@ -346,11 +346,18 @@ function getEditableTargetForSelection() {
   if (document.activeElement && document.activeElement.isContentEditable) {
     return document.activeElement;
   }
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+    const r = sel.getRangeAt(0);
+    const c = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
+    const box = c && c.closest ? c.closest('[contenteditable="true"], .pagemaker-textbox, .shape-inner-text') : null;
+    if (box && document.body.contains(box)) return box;
+  }
   if (savedTextRange) {
     const c = savedTextRange.commonAncestorContainer.nodeType === 1
       ? savedTextRange.commonAncestorContainer
       : savedTextRange.commonAncestorContainer.parentElement;
-    const ed = c && c.closest ? c.closest('[contenteditable="true"]') : null;
+    const ed = c && c.closest ? c.closest('[contenteditable="true"], .pagemaker-textbox, .shape-inner-text') : null;
     if (ed && document.body.contains(ed)) return ed;
   }
   return null;
@@ -448,7 +455,7 @@ function applySelectionSpacing(kind, rawVal) {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
-    if (!selectedIds.includes(it.id) || it.locked) return;
+    if (!selectedIds.includes(it.id)) return;
     if (kind === 'lead') it.leading = Math.max(4, num);
     else if (kind === 'word') it.wordSpacing = num;
     else if (kind === 'char') it.tracking = num;
@@ -838,7 +845,7 @@ function toggleMultiSelectMode() {
 }
 
 function editSelectedTextNow() {
-  if (!selectedEl || selectedEl.item.locked) return;
+  if (!selectedEl) return;
   if (selectedEl.item.type === 'customShape' || selectedEl.item.type === 'borderFrame') {
     editShapeTextNow();
     return;
@@ -853,7 +860,7 @@ function editSelectedTextNow() {
 function startDirectMarginTextBox() {
   pushUndo();
   const box = getEffectivePageBox();
-  const existing = getActiveItems().find(i => i.type === 'text' && !i.locked);
+  const existing = getActiveItems().find(i => i.type === 'text');
   let targetObj = existing;
 
   if (!targetObj) {
@@ -875,7 +882,7 @@ function startDirectMarginTextBox() {
       layer: state.activeLayer
     };
     getActiveItems().push(targetObj);
-  } else {
+  } else if (!targetObj.locked) {
     targetObj.x = box.x;
     targetObj.y = box.y;
     targetObj.w = box.w;
@@ -894,7 +901,7 @@ function startDirectMarginTextBox() {
 }
 
 function editShapeTextNow() {
-  if (!selectedEl || selectedEl.item.locked) return;
+  if (!selectedEl) return;
   const inner = selectedEl.el.querySelector('.shape-inner-text');
   if (!inner) return;
   inner.contentEditable = 'true';
@@ -1451,7 +1458,7 @@ function fitUnlockedItemsToCurrentPageMargin() {
 }
 
 function fitBoxToPageMargin() {
-  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
+  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Position Locked असल्यास Unlock करा).');
   pushUndo();
   const box = getEffectivePageBox();
   selectedEl.item.x = box.x;
@@ -1462,7 +1469,7 @@ function fitBoxToPageMargin() {
 }
 
 function fitBoxToColumnMargin() {
-  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Locked असल्यास Unlock करा).');
+  if (!selectedEl || selectedEl.item.locked) return alert('आधी टेक्स्ट बॉक्स किंवा ऑब्जेक्ट निवडा (किंवा Position Locked असल्यास Unlock करा).');
   pushUndo();
   const { pW, pH } = getEffectivePageBox();
   const cols = Math.max(1, state.columns || 1);
@@ -1794,11 +1801,12 @@ function attach8HandleResize(handle, el, item) {
 function createDomItem(item, isMasterGhost, layerLocked) {
   const el = document.createElement(item.type === 'image' ? 'img' : 'div');
   const isFrame = item.type.endsWith('Frame') || item.isFrame;
-  const isLocked = item.locked || layerLocked;
+  const isPosLocked = item.locked || layerLocked;
   const isTextBox = item.type === 'text' || isFrame;
   el.className = `item ${item.type}-item` +
+    (isTextBox ? ' pagemaker-textbox' : '') +
     (isFrame ? ' frame-item' : '') +
-    (isLocked ? ' locked' : '') +
+    (isPosLocked ? ' locked' : '') +
     (item.nonprinting ? ' nonprinting' : '') +
     (item.textWrap ? ' text-wrap' : '') +
     (item.masked ? ' masked' : '');
@@ -1838,31 +1846,27 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     if (!item.font) item.font = shapeFont;
     inner.style.color = strokeCol;
     lockDomFontFamily(inner, shapeFont);
+    inner.querySelectorAll('[data-locked-font]').forEach(sp => {
+      sp.style.setProperty('font-family', sp.dataset.lockedFont, 'important');
+    });
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
-      el.addEventListener('dblclick', (e) => {
-        if (isLocked) return;
+      inner.contentEditable = 'true';
+      inner.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
-        inner.contentEditable = 'true';
-        inner.focus();
       });
       inner.addEventListener('input', () => {
-        if (!isLocked) {
-          item.text = inner.textContent;
-          item.richHtml = inner.innerHTML;
-          persistLocal();
-        }
+        item.text = inner.textContent;
+        item.richHtml = inner.innerHTML;
+        persistLocal();
       });
       inner.addEventListener('blur', (ev) => {
         const nextFocus = ev.relatedTarget;
-        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) return;
-        inner.contentEditable = 'false';
+        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar')) return;
         lockDomFontFamily(inner, item.font || shapeFont);
-        if (!isLocked) {
-          item.text = inner.textContent;
-          item.richHtml = inner.innerHTML;
-        }
+        item.text = inner.textContent;
+        item.richHtml = inner.innerHTML;
         persistLocal();
       });
     }
@@ -1935,7 +1939,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     let html = '<table>';
     for (let r = 0; r < (item.rows || 3); r++) {
       html += '<tr>';
-      for (let c = 0; c < (item.cols || 3); c++) html += `<td contenteditable="${isLocked ? 'false' : 'true'}">R${r + 1}C${c + 1}</td>`;
+      for (let c = 0; c < (item.cols || 3); c++) html += `<td contenteditable="true">R${r + 1}C${c + 1}</td>`;
       html += '</tr>';
     }
     html += '</table>';
@@ -1943,12 +1947,12 @@ function createDomItem(item, isMasterGhost, layerLocked) {
   } else if (isTextBox) {
     const activeFontName = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
     if (!item.font) item.font = activeFontName;
-    if (item.richHtml && !isMasterGhost && !el.isContentEditable) {
+    if (item.richHtml && !isMasterGhost) {
       el.innerHTML = item.richHtml;
     } else {
       let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
       if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
-      if (!isMasterGhost && !el.isContentEditable) {
+      if (!isMasterGhost) {
         displayTxt = autoConvertForSelectedFont(displayTxt, activeFontName);
       }
       el.textContent = displayTxt;
@@ -1956,6 +1960,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
     lockDomFontFamily(el, activeFontName);
+    el.querySelectorAll('[data-locked-font]').forEach(sp => {
+      sp.style.setProperty('font-family', sp.dataset.lockedFont, 'important');
+    });
     el.style.fontSize = (item.size || 12) + 'px';
     el.style.lineHeight = (item.leading || 14.4) + 'px';
     el.style.letterSpacing = (item.tracking || 0) + 'px';
@@ -1988,41 +1995,45 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
   if (!isMasterGhost) {
     if (isTextBox) {
-      el.addEventListener('dblclick', (e) => {
-        if (isLocked) return;
+      // मोबाईलच्या नैसर्गिक कर्सरप्रमाणे थेट टच करून सिलेक्ट/कॉपी/पेस्ट/स्टाईल करता यावी म्हणून नेहमी contentEditable सक्रिय
+      el.contentEditable = 'true';
+      el.addEventListener('pointerdown', (e) => {
+        if (e.target.classList && e.target.classList.contains('sel-handle')) return;
         e.stopPropagation();
-        el.contentEditable = 'true';
-        el.focus();
+        const lpTimer = setTimeout(() => {
+          selectedIds = [item.id];
+          selectedEl = { el, item };
+          updateSelectionVisuals();
+          showContextMenuAt(e.clientX, e.clientY);
+        }, 650);
+        const cancelLp = () => clearTimeout(lpTimer);
+        window.addEventListener('pointermove', cancelLp, { once: true });
+        window.addEventListener('pointerup', cancelLp, { once: true });
       });
       el.addEventListener('input', () => {
-        if (!isLocked) {
-          item.text = el.textContent;
-          item.richHtml = null;
-          persistLocal();
-        }
+        item.text = el.textContent;
+        item.richHtml = el.innerHTML;
+        persistLocal();
       });
       el.addEventListener('blur', (ev) => {
         const nextFocus = ev.relatedTarget;
-        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) {
+        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar')) {
           return;
         }
-        el.contentEditable = 'false';
         const lockedFont = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
         item.font = lockedFont;
         lockDomFontFamily(el, lockedFont);
-        if (!isLocked) {
-          item.text = el.textContent;
-          item.richHtml = null;
-        }
-        switchActiveTool('pointer');
+        el.querySelectorAll('[data-locked-font]').forEach(sp => {
+          sp.style.setProperty('font-family', sp.dataset.lockedFont, 'important');
+        });
+        item.text = el.textContent;
+        item.richHtml = el.innerHTML;
         persistLocal();
-        renderPage();
       });
     }
 
     el.addEventListener('pointerdown', (e) => {
-      if (el.isContentEditable) return;
-      if (e.target.isContentEditable) return;
+      if (isTextBox || el.isContentEditable || e.target.isContentEditable) return;
       if (e.target.classList && (
         e.target.classList.contains('sel-handle') ||
         e.target.classList.contains('tree-tip-plus') ||
@@ -2057,7 +2068,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       window.addEventListener('pointermove', cancelLp, { once: true });
       window.addEventListener('pointerup', cancelLp, { once: true });
 
-      if (isLocked) return;
+      if (isPosLocked) return;
 
       e.stopPropagation();
       pushUndo();
@@ -2169,7 +2180,7 @@ page.addEventListener('pointerdown', (e) => {
   }
 });
 
-/* Control Palette & Typography Functions (Selection-Aware) */
+/* Control Palette & Typography Functions (Selection-Aware — कर्सरने निवडलेल्या मजकुरावर थेट लागू) */
 function switchCpView(mode) {
   document.getElementById('btnCharView').classList.toggle('active', mode === 'char');
   document.getElementById('btnParaView').classList.toggle('active', mode === 'para');
@@ -2187,7 +2198,7 @@ function applyFormat() {
   const editableEl = getEditableTargetForSelection();
   if (editableEl) {
     const applied = applyStyleToSelectedRange(editableEl, (span) => {
-      span.style.fontFamily = fontVal;
+      lockDomFontFamily(span, fontVal);
       span.style.fontSize = sizeVal + 'px';
       span.style.lineHeight = leadVal + 'px';
     });
@@ -2197,12 +2208,14 @@ function applyFormat() {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
-    if (!selectedIds.includes(it.id) || it.locked) return;
+    if (!selectedIds.includes(it.id)) return;
     it.font = fontVal;
     it.size = sizeVal;
     it.leading = leadVal;
-    it.rotate = rotVal;
-    it.skew = skewVal;
+    if (!it.locked) {
+      it.rotate = rotVal;
+      it.skew = skewVal;
+    }
   });
   renderPage();
 }
@@ -2211,7 +2224,7 @@ function applyParaProps() {
   if (!selectedIds.length) return;
   pushUndo();
   getActiveItems().forEach(it => {
-    if (!selectedIds.includes(it.id) || it.locked) return;
+    if (!selectedIds.includes(it.id)) return;
     it.leftIndent = +document.getElementById('pLeftInd').value || 0;
     it.firstIndent = +document.getElementById('pFirstInd').value || 0;
     it.spaceBefore = +document.getElementById('pSpaceBefore').value || 0;
@@ -2276,14 +2289,26 @@ function toggleProp(prop) {
 
   if (!selectedIds.length) return;
   pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it[prop] = !it[prop]; });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it[prop] = !it[prop]; });
   renderPage();
 }
 
 function setAlign(al) {
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const hostDom = editableEl.closest('.item');
+    const hostId = hostDom ? parseFloat(hostDom.dataset.id) : null;
+    const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
+    if (hostObj) {
+      pushUndo();
+      hostObj.align = al;
+      renderPage();
+      return;
+    }
+  }
   if (!selectedIds.length) return;
   pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.align = al; });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.align = al; });
   renderPage();
 }
 
@@ -2291,7 +2316,7 @@ function applyParagraphStyle(name) {
   const st = state.styles[name];
   if (!st || !selectedIds.length) return;
   pushUndo();
-  getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) Object.assign(it, st); });
+  getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) Object.assign(it, st); });
   renderPage();
 }
 
@@ -2594,7 +2619,7 @@ function openBookModal() {
 }
 
 function openParagraphRulesModal() {
-  if (!selectedEl || selectedEl.item.locked) return;
+  if (!selectedEl) return;
   showModal(`
     <h3>Paragraph Rules</h3>
     <div class="modal-row"><span>Rule Above (px):</span><input id="prTop" type="number" min="0" max="12" value="${selectedEl.item.ruleTop||0}" style="width:60px"></div>
@@ -2616,7 +2641,7 @@ function openIndentsModal() {
     </div>
     <div class="modal-actions">
       <button onclick="state.tabStops=[];openIndentsModal();">Reset Tabs</button>
-      <button onclick="if(selectedEl&&selectedEl.item.text&&!selectedEl.item.locked){const ld=document.getElementById('tabLeader').value;selectedEl.item.text+=(ld==='none'?'    ':ld);}closeModal();renderPage();">Insert Tab</button>
+      <button onclick="if(selectedEl&&selectedEl.item.text){const ld=document.getElementById('tabLeader').value;selectedEl.item.text+=(ld==='none'?'    ':ld);}closeModal();renderPage();">Insert Tab</button>
       <button onclick="closeModal()">Close</button>
     </div>
   `);
@@ -2713,7 +2738,7 @@ function openRoundedModal() {
 }
 
 function openFillStrokeModal() {
-  if (!selectedEl || selectedEl.item.locked) return;
+  if (!selectedEl) return;
   const curThick = clampLineThickness(selectedEl.item.strokeWidth ?? 2);
   showModal(`
     <h3>Fill and Stroke</h3>
@@ -2772,7 +2797,7 @@ function openPrintModal() {
   showModal(`<h3>Print / Save as PDF</h3><div class="modal-row"><span>Pages:</span><span>All (${state.pages.length}) — Clean Layout</span></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="closeModal();triggerCleanPrintPreview();">Open PDF / Print</button></div>`);
 }
 
-function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text&&!i.locked){i.text=i.text.split(a).join(b);i.richHtml=null;}}));closeModal();renderPage();">Change All</button></div>`); }
+function openFindChangeModal() { showModal(`<h3>Find / Change</h3><div class="modal-row"><span>Find:</span><input id="fW" type="text"></div><div class="modal-row"><span>Change to:</span><input id="rW" type="text"></div><div class="modal-actions"><button onclick="closeModal()">Cancel</button><button onclick="const a=document.getElementById('fW').value,b=document.getElementById('rW').value;if(a)state.pages.forEach(p=>p.forEach(i=>{if(i.text){i.text=i.text.split(a).join(b);i.richHtml=null;}}));closeModal();renderPage();">Change All</button></div>`); }
 
 function runWordCounter() {
   let w = 0;
@@ -2788,7 +2813,7 @@ function toggleStoryView() {
     se.style.display = 'flex'; pb.style.display = 'none';
   } else {
     const parts = ta.value.split('\n---\n');
-    const objs = getActiveItems().filter(i => i.type === 'text' && !i.locked);
+    const objs = getActiveItems().filter(i => i.type === 'text');
     parts.forEach((t, idx) => { if (objs[idx]) { objs[idx].text = t; objs[idx].richHtml = null; } });
     se.style.display = 'none'; pb.style.display = 'flex'; renderPage();
   }
@@ -2848,12 +2873,20 @@ function openFloatingDock(tab) {
   renderDock();
 }
 function applySwatch(col, target) {
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const applied = applyStyleToSelectedRange(editableEl, (span) => {
+      if (target === 'stroke') span.style.color = col;
+      else span.style.backgroundColor = col;
+    });
+    if (applied) return;
+  }
   if (target === 'stroke') {
     state.activeStroke = col;
-    getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.stroke = col; });
+    getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.stroke = col; });
   } else {
     state.activeFill = col;
-    getActiveItems().forEach(it => { if (selectedIds.includes(it.id) && !it.locked) it.fill = col; });
+    getActiveItems().forEach(it => { if (selectedIds.includes(it.id)) it.fill = col; });
   }
   renderPage();
 }
