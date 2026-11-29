@@ -80,8 +80,12 @@ let multiSelectTouch = false;
 let savedTextRange = null; // सिलेक्ट केलेल्या अक्षर/शब्द/ओळींची रेंज
 
 /* =========================================================
-   ALLFONT ZIP LOADER (~300+ SHREELIPI & LEGACY FONTS) & AUTO-CONVERT
+   ALLFONT DIRECT TTF + ZIP LOADER & AUTO-CONVERT
    ========================================================= */
+const DIRECT_TTF_SOURCES = [
+  { url: 'allfont/Shreelipi_0714.TTF', groupId: 'zipGroup_shreelipi', name: 'Shreelipi_0714' }
+];
+
 const ALLFONT_ZIP_SOURCES = [
   { url: 'allfont/shreelipi.ttf.zip', groupId: 'zipGroup_shreelipi' },
   { url: 'allfont/shivaji.ttf.zip', groupId: 'zipGroup_shivaji' },
@@ -125,7 +129,6 @@ function romanWordToDevanagari(word) {
   let i = 0;
 
   while (i < lower.length) {
-    // आधी व्यंजन तपासणे
     let cons = '';
     let consLen = 0;
 
@@ -144,7 +147,6 @@ function romanWordToDevanagari(word) {
 
     if (cons) {
       i += consLen;
-      // व्यंजनानंतर स्वर/मात्रा आहे का ते पाहणे
       let matra = '';
       let hasExplicitVowel = false;
       for (const mKey of ['aa', 'ee', 'ii', 'oo', 'uu', 'ai', 'au', 'ri', 'ru', 'a', 'i', 'u', 'e', 'o']) {
@@ -156,7 +158,6 @@ function romanWordToDevanagari(word) {
         }
       }
 
-      // शब्दाच्या शेवटी 'a' नसेल आणि पुढे आणखी व्यंजन असेल तर अर्धे अक्षर (हलंत)
       if (!hasExplicitVowel) {
         const nextIsCons = i < lower.length && (
           ROMAN_CONJUNCTS.some(([p]) => lower.startsWith(p, i)) ||
@@ -173,7 +174,6 @@ function romanWordToDevanagari(word) {
       continue;
     }
 
-    // स्वतंत्र स्वर तपासणे
     let vowelMatched = false;
     for (const vKey of ['aa', 'ee', 'ii', 'oo', 'uu', 'ai', 'au', 'ri', 'ru', 'a', 'i', 'u', 'e', 'o']) {
       if (lower.startsWith(vKey, i)) {
@@ -219,7 +219,6 @@ function convertDevanagariToLegacy(devText) {
   let out = '';
   let i = 0;
   while (i < devText.length) {
-    // जोडाक्षरे तपासणे
     const twoChar = devText.slice(i, i + 2);
     if (Object.prototype.hasOwnProperty.call(LEGACY_CHAR_MAP, twoChar)) {
       out += LEGACY_CHAR_MAP[twoChar];
@@ -228,7 +227,6 @@ function convertDevanagariToLegacy(devText) {
     }
 
     const ch = devText[i];
-    // ऱ्हस्व वेलांटी 'ि' व्यंजनाच्या पुढे येते, पण लिगसी फॉन्टमध्ये आधी येते
     if (ch === 'ि' && out.length > 0) {
       const lastChar = out[out.length - 1];
       out = out.slice(0, -1) + 'f' + lastChar;
@@ -294,8 +292,19 @@ async function registerExtractedFont(cleanName, arrayBuffer, groupId) {
     document.fonts.add(face);
     appendFontOptionToGroup(groupId, cleanName);
   } catch {
-    // काही जुन्या/खराब .ttf फाइलसाठी फॉलबॅक म्हणून तरी यादीत नाव जोडणे
     appendFontOptionToGroup(groupId, cleanName);
+  }
+}
+
+async function loadDirectTtfFonts() {
+  for (const src of DIRECT_TTF_SOURCES) {
+    try {
+      const resp = await fetch(`${src.url}?v=${Date.now()}`, { cache: 'no-store' });
+      if (!resp.ok) continue;
+      const buf = await resp.arrayBuffer();
+      const cleanName = src.name || extractCleanFontName(src.url);
+      await registerExtractedFont(cleanName, buf, src.groupId);
+    } catch {}
   }
 }
 
@@ -311,7 +320,6 @@ async function loadSingleZipFonts(src) {
       return /\.(ttf|otf)$/i.test(entry.name);
     });
 
-    // बॅचमध्ये (20-20 करून) लोड केल्याने ~300+ फॉन्ट्स असतानाही ब्राउझर अडकणार नाही
     const batchSize = 20;
     for (let i = 0; i < entries.length; i += batchSize) {
       const batch = entries.slice(i, i + batchSize);
@@ -326,8 +334,10 @@ async function loadSingleZipFonts(src) {
 }
 
 async function loadFontsFromAllfontZips() {
-  if (typeof JSZip === 'undefined') return;
-  await Promise.all(ALLFONT_ZIP_SOURCES.map(src => loadSingleZipFonts(src)));
+  await loadDirectTtfFonts();
+  if (typeof JSZip !== 'undefined') {
+    await Promise.all(ALLFONT_ZIP_SOURCES.map(src => loadSingleZipFonts(src)));
+  }
   renderPage();
 }
 
