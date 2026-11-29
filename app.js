@@ -80,7 +80,7 @@ let multiSelectTouch = false;
 let savedTextRange = null; // सिलेक्ट केलेल्या अक्षर/शब्द/ओळींची रेंज
 
 /* =========================================================
-   ALLFONT ZIP LOADER & AUTO-CONVERT (MARATHI / ROMAN -> FONT)
+   ALLFONT ZIP LOADER (~300+ SHREELIPI & LEGACY FONTS) & AUTO-CONVERT
    ========================================================= */
 const ALLFONT_ZIP_SOURCES = [
   { url: 'allfont/shreelipi.ttf.zip', groupId: 'zipGroup_shreelipi' },
@@ -91,20 +91,110 @@ const ALLFONT_ZIP_SOURCES = [
 ];
 
 let autoConvertEnabled = true;
+const registeredFontSet = new Set();
 
-const ROMAN_TO_DEVANAGARI_SYLLABLES = [
+const ROMAN_CONJUNCTS = [
   ['ksh', 'क्ष'], ['gy', 'ज्ञ'], ['dny', 'ज्ञ'], ['sh', 'श'], ['ch', 'छ'],
   ['kh', 'ख'], ['gh', 'घ'], ['th', 'थ'], ['dh', 'ध'], ['ph', 'फ'], ['bh', 'भ'],
-  ['ai', 'ऐ'], ['au', 'औ'], ['aa', 'आ'], ['ee', 'ई'], ['ii', 'ई'], ['oo', 'ऊ'], ['uu', 'ऊ'], ['ri', 'ऋ'], ['ru', 'ऋ'],
-  ['a', 'अ'], ['i', 'इ'], ['u', 'उ'], ['e', 'ए'], ['o', 'ओ'],
-  ['k', 'क'], ['g', 'ग'], ['c', 'क'], ['j', 'ज'], ['z', 'झ'], ['t', 'त'], ['d', 'द'],
-  ['n', 'न'], ['p', 'प'], ['b', 'ब'], ['m', 'म'], ['y', 'य'], ['r', 'र'],
-  ['l', 'ल'], ['v', 'व'], ['w', 'व'], ['s', 'स'], ['h', 'ह']
+  ['tr', 'त्र'], ['shr', 'श्र'], ['ny', 'ञ'], ['ng', 'ङ']
 ];
 
-const DEVANAGARI_TO_LEGACY_MAP = {
+const ROMAN_VOWELS_INDEPENDENT = {
+  'aa': 'आ', 'ee': 'ई', 'ii': 'ई', 'oo': 'ऊ', 'uu': 'ऊ',
+  'ai': 'ऐ', 'au': 'औ', 'ri': 'ऋ', 'ru': 'ऋ',
+  'a': 'अ', 'i': 'इ', 'u': 'उ', 'e': 'ए', 'o': 'ओ'
+};
+
+const ROMAN_MATRAS = {
+  'aa': 'ा', 'ee': 'ी', 'ii': 'ी', 'oo': 'ू', 'uu': 'ू',
+  'ai': 'ै', 'au': 'ौ', 'ri': 'ृ', 'ru': 'ृ',
+  'a': '', 'i': 'ि', 'u': 'ु', 'e': 'े', 'o': 'ो'
+};
+
+const ROMAN_CONSONANTS = {
+  'k': 'क', 'g': 'ग', 'c': 'क', 'j': 'ज', 'z': 'झ',
+  't': 'त', 'd': 'द', 'n': 'न', 'p': 'प', 'b': 'ब',
+  'm': 'म', 'y': 'य', 'r': 'र', 'l': 'ल', 'v': 'व',
+  'w': 'व', 's': 'स', 'h': 'ह'
+};
+
+function romanWordToDevanagari(word) {
+  if (!word) return '';
+  const lower = word.toLowerCase();
+  let out = '';
+  let i = 0;
+
+  while (i < lower.length) {
+    // आधी व्यंजन तपासणे
+    let cons = '';
+    let consLen = 0;
+
+    for (const [pat, dev] of ROMAN_CONJUNCTS) {
+      if (lower.startsWith(pat, i)) {
+        cons = dev;
+        consLen = pat.length;
+        break;
+      }
+    }
+
+    if (!cons && Object.prototype.hasOwnProperty.call(ROMAN_CONSONANTS, lower[i])) {
+      cons = ROMAN_CONSONANTS[lower[i]];
+      consLen = 1;
+    }
+
+    if (cons) {
+      i += consLen;
+      // व्यंजनानंतर स्वर/मात्रा आहे का ते पाहणे
+      let matra = '';
+      let hasExplicitVowel = false;
+      for (const mKey of ['aa', 'ee', 'ii', 'oo', 'uu', 'ai', 'au', 'ri', 'ru', 'a', 'i', 'u', 'e', 'o']) {
+        if (lower.startsWith(mKey, i)) {
+          matra = ROMAN_MATRAS[mKey];
+          i += mKey.length;
+          hasExplicitVowel = true;
+          break;
+        }
+      }
+
+      // शब्दाच्या शेवटी 'a' नसेल आणि पुढे आणखी व्यंजन असेल तर अर्धे अक्षर (हलंत)
+      if (!hasExplicitVowel) {
+        const nextIsCons = i < lower.length && (
+          ROMAN_CONJUNCTS.some(([p]) => lower.startsWith(p, i)) ||
+          Object.prototype.hasOwnProperty.call(ROMAN_CONSONANTS, lower[i])
+        );
+        if (nextIsCons) {
+          out += cons + '्';
+        } else {
+          out += cons;
+        }
+      } else {
+        out += cons + matra;
+      }
+      continue;
+    }
+
+    // स्वतंत्र स्वर तपासणे
+    let vowelMatched = false;
+    for (const vKey of ['aa', 'ee', 'ii', 'oo', 'uu', 'ai', 'au', 'ri', 'ru', 'a', 'i', 'u', 'e', 'o']) {
+      if (lower.startsWith(vKey, i)) {
+        out += ROMAN_VOWELS_INDEPENDENT[vKey];
+        i += vKey.length;
+        vowelMatched = true;
+        break;
+      }
+    }
+    if (vowelMatched) continue;
+
+    out += word[i];
+    i += 1;
+  }
+
+  return out;
+}
+
+const LEGACY_CHAR_MAP = {
   'अ': 'v', 'आ': 'vk', 'इ': 'b', 'ई': 'bZ', 'उ': 'm', 'ऊ': 'Å',
-  'ऋ': 'Í', 'ए': ',', 'ऐ': 'S', 'ओ': 'vks', 'औ': 'vkS', 'अं': 'va', 'अः': 'v%',
+  'ऋ': 'Í', 'ए': ',', 'ऐ': 'S', 'ओ': 'vks', 'औ': 'vkS',
   'क': 'd', 'ख': '[k', 'ग': 'x', 'घ': '?k', 'ङ': '³',
   'च': 'p', 'छ': 'N', 'ज': 't', 'झ': '>', 'ञ': '´',
   'ट': 'V', 'ठ': 'B', 'ड': 'M', 'ढ': '<', 'ण': '.k',
@@ -112,6 +202,7 @@ const DEVANAGARI_TO_LEGACY_MAP = {
   'प': 'i', 'फ': 'Q', 'ब': 'c', 'भ': 'Hk', 'म': 'e',
   'य': ';', 'र': 'j', 'ल': 'y', 'ळ': 'G', 'व': 'o',
   'श': "'k", 'ष': '"k', 'स': 'l', 'ह': 'g',
+  'क्ष': '{k', 'ज्ञ': 'K', 'त्र': '=k', 'श्र': 'J',
   'ा': 'k', 'ि': 'f', 'ी': 'h', 'ु': 'q', 'ू': 'w',
   'ृ': '`', 'े': 's', 'ै': 'S', 'ो': 'ks', 'ौ': 'kS',
   'ं': 'a', 'ः': '%', 'ँ': '¡', '्': '~', '़': '', '।': 'A', '॥': 'AA',
@@ -119,38 +210,38 @@ const DEVANAGARI_TO_LEGACY_MAP = {
   '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
 };
 
-function romanWordToDevanagari(word) {
-  let out = '';
-  let i = 0;
-  const lower = word.toLowerCase();
-  while (i < lower.length) {
-    let matched = false;
-    for (const [pat, dev] of ROMAN_TO_DEVANAGARI_SYLLABLES) {
-      if (lower.startsWith(pat, i)) {
-        out += dev;
-        i += pat.length;
-        matched = true;
-        break;
-      }
-    }
-    if (!matched) {
-      out += word[i];
-      i += 1;
-    }
-  }
-  return out;
-}
-
 function isUnicodeFontName(fontName) {
   return !fontName || /Noto Sans Devanagari|Mukta|Tiro Devanagari|Mangal|Kokila|Aparajita|Utsaah|Sakal Marathi|Times New Roman|Tahoma|Arial|Georgia|Courier/i.test(fontName);
 }
 
 function convertDevanagariToLegacy(devText) {
+  if (!devText) return '';
   let out = '';
-  for (const ch of devText) {
-    out += Object.prototype.hasOwnProperty.call(DEVANAGARI_TO_LEGACY_MAP, ch)
-      ? DEVANAGARI_TO_LEGACY_MAP[ch]
-      : ch;
+  let i = 0;
+  while (i < devText.length) {
+    // जोडाक्षरे तपासणे
+    const twoChar = devText.slice(i, i + 2);
+    if (Object.prototype.hasOwnProperty.call(LEGACY_CHAR_MAP, twoChar)) {
+      out += LEGACY_CHAR_MAP[twoChar];
+      i += 2;
+      continue;
+    }
+
+    const ch = devText[i];
+    // ऱ्हस्व वेलांटी 'ि' व्यंजनाच्या पुढे येते, पण लिगसी फॉन्टमध्ये आधी येते
+    if (ch === 'ि' && out.length > 0) {
+      const lastChar = out[out.length - 1];
+      out = out.slice(0, -1) + 'f' + lastChar;
+      i += 1;
+      continue;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(LEGACY_CHAR_MAP, ch)) {
+      out += LEGACY_CHAR_MAP[ch];
+    } else {
+      out += ch;
+    }
+    i += 1;
   }
   return out;
 }
@@ -179,43 +270,64 @@ function appendFontOptionToGroup(groupId, fontName) {
   const sel = document.getElementById('fontFamily');
   const grp = document.getElementById(groupId);
   if (!sel || !grp || !fontName) return;
-  const exists = Array.from(sel.options).some(opt => opt.value === fontName);
-  if (exists) return;
+  const key = `${groupId}::${fontName}`;
+  if (registeredFontSet.has(key)) return;
+  registeredFontSet.add(key);
+
   const opt = document.createElement('option');
   opt.value = fontName;
   opt.textContent = fontName;
   grp.appendChild(opt);
 }
 
-async function registerExtractedFont(rawEntryName, arrayBuffer, groupId) {
-  const baseName = (rawEntryName.split('/').pop() || '').replace(/\.(ttf|otf)$/i, '').trim();
-  if (!baseName) return;
+function extractCleanFontName(entryName) {
+  const leaf = (entryName.split('/').pop() || '').replace(/\.(ttf|otf)$/i, '').trim();
+  if (!leaf || leaf.startsWith('._')) return '';
+  return leaf;
+}
+
+async function registerExtractedFont(cleanName, arrayBuffer, groupId) {
+  if (!cleanName) return;
   try {
-    const face = new FontFace(baseName, arrayBuffer);
+    const face = new FontFace(cleanName, arrayBuffer);
     await face.load();
     document.fonts.add(face);
-    appendFontOptionToGroup(groupId, baseName);
+    appendFontOptionToGroup(groupId, cleanName);
+  } catch {
+    // काही जुन्या/खराब .ttf फाइलसाठी फॉलबॅक म्हणून तरी यादीत नाव जोडणे
+    appendFontOptionToGroup(groupId, cleanName);
+  }
+}
+
+async function loadSingleZipFonts(src) {
+  try {
+    const resp = await fetch(`${src.url}?v=${Date.now()}`, { cache: 'no-store' });
+    if (!resp.ok) return;
+    const buf = await resp.arrayBuffer();
+    const zip = await JSZip.loadAsync(buf);
+    const entries = Object.values(zip.files).filter(entry => {
+      if (entry.dir) return false;
+      if (entry.name.startsWith('__MACOSX/')) return false;
+      return /\.(ttf|otf)$/i.test(entry.name);
+    });
+
+    // बॅचमध्ये (20-20 करून) लोड केल्याने ~300+ फॉन्ट्स असतानाही ब्राउझर अडकणार नाही
+    const batchSize = 20;
+    for (let i = 0; i < entries.length; i += batchSize) {
+      const batch = entries.slice(i, i + batchSize);
+      await Promise.all(batch.map(async (entry) => {
+        const cleanName = extractCleanFontName(entry.name);
+        if (!cleanName) return;
+        const fontBuf = await entry.async('arraybuffer');
+        await registerExtractedFont(cleanName, fontBuf, src.groupId);
+      }));
+    }
   } catch {}
 }
 
 async function loadFontsFromAllfontZips() {
   if (typeof JSZip === 'undefined') return;
-  for (const src of ALLFONT_ZIP_SOURCES) {
-    try {
-      const resp = await fetch(`${src.url}?v=${Date.now()}`, { cache: 'no-store' });
-      if (!resp.ok) continue;
-      const buf = await resp.arrayBuffer();
-      const zip = await JSZip.loadAsync(buf);
-      const entries = Object.values(zip.files);
-      for (const entry of entries) {
-        if (entry.dir) continue;
-        if (entry.name.startsWith('__MACOSX/')) continue;
-        if (!/\.(ttf|otf)$/i.test(entry.name)) continue;
-        const fontBuf = await entry.async('arraybuffer');
-        await registerExtractedFont(entry.name, fontBuf, src.groupId);
-      }
-    } catch {}
-  }
+  await Promise.all(ALLFONT_ZIP_SOURCES.map(src => loadSingleZipFonts(src)));
   renderPage();
 }
 
@@ -1760,12 +1872,12 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
     const activeFontName = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
-    if (item.richHtml && !isMasterGhost) {
+    if (item.richHtml && !isMasterGhost && !el.isContentEditable) {
       el.innerHTML = item.richHtml;
     } else {
       let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
       if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
-      if (autoConvertEnabled && !isMasterGhost) {
+      if (autoConvertEnabled && !isMasterGhost && !el.isContentEditable) {
         displayTxt = normalizeRomanOrMarathiInput(displayTxt, activeFontName);
       }
       el.textContent = displayTxt;
@@ -1809,12 +1921,13 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         if (isLocked) return;
         e.stopPropagation();
         el.contentEditable = 'true';
+        el.textContent = item.text || '';
         el.focus();
       });
       el.addEventListener('input', () => {
         if (!isLocked) {
           item.text = el.textContent;
-          item.richHtml = el.innerHTML;
+          item.richHtml = null;
           persistLocal();
         }
       });
@@ -1826,11 +1939,11 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         el.contentEditable = 'false';
         if (!isLocked) {
           item.text = el.textContent;
-          item.richHtml = el.innerHTML;
+          item.richHtml = null;
         }
         switchActiveTool('pointer');
         persistLocal();
-        updateSelectionVisuals();
+        renderPage();
       });
     }
 
