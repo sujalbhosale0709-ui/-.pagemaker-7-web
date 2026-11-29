@@ -78,6 +78,7 @@ let allPalettesHidden = false;
 let storyMode = false;
 let multiSelectTouch = false;
 let savedTextRange = null; // सिलेक्ट केलेल्या अक्षर/शब्द/ओळींची रेंज
+let pinnedContextMenuPos = null; // टूलबॉक्स एका जागी स्थिर ठेवण्यासाठी
 
 /* =========================================================
    ALLFONT DIRECT TTF + ZIP LOADER & AUTO FONT CONVERSION
@@ -780,7 +781,6 @@ function toggleMenuDropdown(e, btn) {
 }
 document.addEventListener('click', () => {
   document.querySelectorAll('.menu-group.open').forEach(g => g.classList.remove('open'));
-  hideContextMenu();
 });
 
 function toggleMultiSelectMode() {
@@ -798,6 +798,50 @@ function editSelectedTextNow() {
   if (!isTextOrFrame) return;
   selectedEl.el.contentEditable = 'true';
   selectedEl.el.focus();
+}
+
+// मार्जिनच्या उजव्या-डाव्या आणि वर-खाली पूर्ण चौकोनात थेट लिहिण्यासाठी टेक्स्ट बॉक्स
+function startDirectMarginTextBox() {
+  pushUndo();
+  const box = getEffectivePageBox();
+  const existing = getActiveItems().find(i => i.type === 'text' && !i.locked);
+  let targetObj = existing;
+
+  if (!targetObj) {
+    targetObj = {
+      id: Date.now() + Math.random(),
+      type: 'text',
+      text: '',
+      align: 'left',
+      x: box.x,
+      y: box.y,
+      w: box.w,
+      h: box.h,
+      font: document.getElementById('fontFamily').value || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif",
+      size: parseFloat(document.getElementById('fontSize').value) || 14,
+      leading: parseFloat(document.getElementById('lineLeading').value) || 18,
+      tracking: parseFloat(document.getElementById('charSpacingInput').value) || 0,
+      wordSpacing: parseFloat(document.getElementById('wordSpacingInput').value) || 0,
+      z: getActiveItems().length + 3,
+      layer: state.activeLayer
+    };
+    getActiveItems().push(targetObj);
+  } else {
+    targetObj.x = box.x;
+    targetObj.y = box.y;
+    targetObj.w = box.w;
+    targetObj.h = box.h;
+  }
+
+  selectedIds = [targetObj.id];
+  switchActiveTool('pointer');
+  renderPage();
+
+  const dom = page.querySelector(`.item[data-id="${targetObj.id}"]`);
+  if (dom) {
+    dom.contentEditable = 'true';
+    dom.focus();
+  }
 }
 
 function editShapeTextNow() {
@@ -920,6 +964,34 @@ window.addEventListener('resize', drawPrecisionRulers);
       window.removeEventListener('pointerup', up);
     }
     window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+})();
+
+/* Draggable Floating Object Toolbox (Drag to Pin at Any Position) */
+(function initDraggableContextMenu() {
+  const cm = document.getElementById('contextMenu');
+  const grip = document.getElementById('cmDragGrip');
+  if (!cm || !grip) return;
+  grip.addEventListener('pointerdown', (e) => {
+    if (e.target && e.target.closest('.cm-close')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sx = e.clientX, sy = e.clientY;
+    const ox = cm.offsetLeft, oy = cm.offsetTop;
+    function move(ev) {
+      ev.preventDefault();
+      const nx = Math.min(window.innerWidth - cm.offsetWidth - 4, Math.max(4, ox + (ev.clientX - sx)));
+      const ny = Math.min(window.innerHeight - cm.offsetHeight - 4, Math.max(4, oy + (ev.clientY - sy)));
+      cm.style.left = nx + 'px';
+      cm.style.top = ny + 'px';
+      pinnedContextMenuPos = { x: nx, y: ny };
+    }
+    function up() {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    }
+    window.addEventListener('pointermove', move, { passive: false });
     window.addEventListener('pointerup', up);
   });
 })();
@@ -1238,7 +1310,7 @@ function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
   }
 }
 
-/* Long-Press Floating Box Toolbar (Context Menu) */
+/* Floating Toolbox (Drag to Pin at Any Position; Never Pops Up During Text Selection) */
 function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
 
 function showContextMenuAt(x, y) {
@@ -1259,8 +1331,10 @@ function showContextMenuAt(x, y) {
     }
   }
   cm.style.display = 'flex';
-  cm.style.left = Math.min(window.innerWidth - 250, Math.max(8, x)) + 'px';
-  cm.style.top = Math.min(window.innerHeight - 400, Math.max(8, y)) + 'px';
+  const targetX = pinnedContextMenuPos ? pinnedContextMenuPos.x : Math.min(window.innerWidth - 250, Math.max(8, x));
+  const targetY = pinnedContextMenuPos ? pinnedContextMenuPos.y : Math.min(window.innerHeight - 400, Math.max(8, y));
+  cm.style.left = targetX + 'px';
+  cm.style.top = targetY + 'px';
 }
 
 function nudgeBoxSize(dim, delta) {
@@ -1362,7 +1436,6 @@ function fitBoxToColumnMargin() {
 
 page.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  showContextMenuAt(e.clientX, e.clientY);
 });
 
 function selectProxyDot(el) {
@@ -1926,11 +1999,6 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('wordSpacingInput').value = item.wordSpacing ?? 0;
       document.getElementById('charSpacingInput').value = item.tracking ?? 0;
 
-      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
-      const cancelLp = () => clearTimeout(lpTimer);
-      window.addEventListener('pointermove', cancelLp, { once: true });
-      window.addEventListener('pointerup', cancelLp, { once: true });
-
       if (isLocked) return;
 
       e.stopPropagation();
@@ -1947,8 +2015,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       const ySnaps = [state.marginTop, page.offsetHeight - state.marginBottom, ...state.hGuides];
 
       function onMove(ev) {
-        if (!ev.isPrimary) { clearTimeout(lpTimer); return; }
-        if (Math.abs(ev.clientX - sx) > 5 || Math.abs(ev.clientY - sy) > 5) clearTimeout(lpTimer);
+        if (!ev.isPrimary) return;
         if (currentTool === 'rotate') {
           item.rotate = Math.round(origRot + (ev.clientX - sx));
           el.style.transform = `rotate(${item.rotate}deg)`;
@@ -1972,7 +2039,6 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         }
       }
       function onUp() {
-        clearTimeout(lpTimer);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         persistLocal();
