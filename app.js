@@ -82,12 +82,12 @@ let savedTextRange = null; // सिलेक्ट केलेल्या अ
 /* =========================================================
    ALLFONT ZIP LOADER & AUTO-CONVERT (MARATHI / ROMAN -> FONT)
    ========================================================= */
-const ALLFONT_ZIP_FILES = [
-  'allfont/dvbw.ttf.zip',
-  'allfont/kiran.ttf.zip',
-  'allfont/krutidev.ttf.zip',
-  'allfont/shivaji.ttf.zip',
-  'allfont/shreelipi.ttf.zip'
+const ALLFONT_ZIP_SOURCES = [
+  { url: 'allfont/shreelipi.ttf.zip', groupId: 'zipGroup_shreelipi' },
+  { url: 'allfont/shivaji.ttf.zip', groupId: 'zipGroup_shivaji' },
+  { url: 'allfont/krutidev.ttf.zip', groupId: 'zipGroup_krutidev' },
+  { url: 'allfont/kiran.ttf.zip', groupId: 'zipGroup_kiran' },
+  { url: 'allfont/dvbw.ttf.zip', groupId: 'zipGroup_dvbw' }
 ];
 
 let autoConvertEnabled = true;
@@ -101,6 +101,23 @@ const ROMAN_TO_DEVANAGARI_SYLLABLES = [
   ['n', 'न'], ['p', 'प'], ['b', 'ब'], ['m', 'म'], ['y', 'य'], ['r', 'र'],
   ['l', 'ल'], ['v', 'व'], ['w', 'व'], ['s', 'स'], ['h', 'ह']
 ];
+
+const DEVANAGARI_TO_LEGACY_MAP = {
+  'अ': 'v', 'आ': 'vk', 'इ': 'b', 'ई': 'bZ', 'उ': 'm', 'ऊ': 'Å',
+  'ऋ': 'Í', 'ए': ',', 'ऐ': 'S', 'ओ': 'vks', 'औ': 'vkS', 'अं': 'va', 'अः': 'v%',
+  'क': 'd', 'ख': '[k', 'ग': 'x', 'घ': '?k', 'ङ': '³',
+  'च': 'p', 'छ': 'N', 'ज': 't', 'झ': '>', 'ञ': '´',
+  'ट': 'V', 'ठ': 'B', 'ड': 'M', 'ढ': '<', 'ण': '.k',
+  'त': 'r', 'थ': 'Fk', 'द': 'n', 'ध': '/k', 'न': 'u',
+  'प': 'i', 'फ': 'Q', 'ब': 'c', 'भ': 'Hk', 'म': 'e',
+  'य': ';', 'र': 'j', 'ल': 'y', 'ळ': 'G', 'व': 'o',
+  'श': "'k", 'ष': '"k', 'स': 'l', 'ह': 'g',
+  'ा': 'k', 'ि': 'f', 'ी': 'h', 'ु': 'q', 'ू': 'w',
+  'ृ': '`', 'े': 's', 'ै': 'S', 'ो': 'ks', 'ौ': 'kS',
+  'ं': 'a', 'ः': '%', 'ँ': '¡', '्': '~', '़': '', '।': 'A', '॥': 'AA',
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
+};
 
 function romanWordToDevanagari(word) {
   let out = '';
@@ -124,9 +141,27 @@ function romanWordToDevanagari(word) {
   return out;
 }
 
-function normalizeRomanOrMarathiInput(text) {
+function isUnicodeFontName(fontName) {
+  return !fontName || /Noto Sans Devanagari|Mukta|Tiro Devanagari|Mangal|Kokila|Aparajita|Utsaah|Sakal Marathi|Times New Roman|Tahoma|Arial|Georgia|Courier/i.test(fontName);
+}
+
+function convertDevanagariToLegacy(devText) {
+  let out = '';
+  for (const ch of devText) {
+    out += Object.prototype.hasOwnProperty.call(DEVANAGARI_TO_LEGACY_MAP, ch)
+      ? DEVANAGARI_TO_LEGACY_MAP[ch]
+      : ch;
+  }
+  return out;
+}
+
+function normalizeRomanOrMarathiInput(text, activeFont) {
   if (!text) return '';
-  return text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
+  const devText = text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
+  if (isUnicodeFontName(activeFont)) {
+    return devText;
+  }
+  return convertDevanagariToLegacy(devText);
 }
 
 function toggleAutoConvert() {
@@ -137,23 +172,37 @@ function toggleAutoConvert() {
     btn.setAttribute('aria-pressed', String(autoConvertEnabled));
     btn.textContent = `Auto-Convert: ${autoConvertEnabled ? 'ON' : 'OFF'}`;
   }
+  renderPage();
 }
 
-async function registerExtractedFont(rawEntryName, arrayBuffer) {
+function appendFontOptionToGroup(groupId, fontName) {
+  const sel = document.getElementById('fontFamily');
+  const grp = document.getElementById(groupId);
+  if (!sel || !grp || !fontName) return;
+  const exists = Array.from(sel.options).some(opt => opt.value === fontName);
+  if (exists) return;
+  const opt = document.createElement('option');
+  opt.value = fontName;
+  opt.textContent = fontName;
+  grp.appendChild(opt);
+}
+
+async function registerExtractedFont(rawEntryName, arrayBuffer, groupId) {
   const baseName = (rawEntryName.split('/').pop() || '').replace(/\.(ttf|otf)$/i, '').trim();
   if (!baseName) return;
   try {
     const face = new FontFace(baseName, arrayBuffer);
     await face.load();
     document.fonts.add(face);
+    appendFontOptionToGroup(groupId, baseName);
   } catch {}
 }
 
 async function loadFontsFromAllfontZips() {
   if (typeof JSZip === 'undefined') return;
-  for (const zipUrl of ALLFONT_ZIP_FILES) {
+  for (const src of ALLFONT_ZIP_SOURCES) {
     try {
-      const resp = await fetch(`${zipUrl}?v=${Date.now()}`, { cache: 'no-store' });
+      const resp = await fetch(`${src.url}?v=${Date.now()}`, { cache: 'no-store' });
       if (!resp.ok) continue;
       const buf = await resp.arrayBuffer();
       const zip = await JSZip.loadAsync(buf);
@@ -163,7 +212,7 @@ async function loadFontsFromAllfontZips() {
         if (entry.name.startsWith('__MACOSX/')) continue;
         if (!/\.(ttf|otf)$/i.test(entry.name)) continue;
         const fontBuf = await entry.async('arraybuffer');
-        await registerExtractedFont(entry.name, fontBuf);
+        await registerExtractedFont(entry.name, fontBuf, src.groupId);
       }
     } catch {}
   }
@@ -1710,19 +1759,20 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     html += '</table>';
     el.innerHTML = html;
   } else if (item.type === 'text' || isFrame) {
+    const activeFontName = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
     if (item.richHtml && !isMasterGhost) {
       el.innerHTML = item.richHtml;
     } else {
       let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
       if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
       if (autoConvertEnabled && !isMasterGhost) {
-        displayTxt = normalizeRomanOrMarathiInput(displayTxt);
+        displayTxt = normalizeRomanOrMarathiInput(displayTxt, activeFontName);
       }
       el.textContent = displayTxt;
     }
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
-    el.style.fontFamily = item.font || "'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
+    el.style.fontFamily = activeFontName;
     el.style.fontSize = (item.size || 12) + 'px';
     el.style.lineHeight = (item.leading || 14.4) + 'px';
     el.style.letterSpacing = (item.tracking || 0) + 'px';
