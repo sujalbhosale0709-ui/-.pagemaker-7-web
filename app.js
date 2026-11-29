@@ -162,6 +162,21 @@ function getEffectiveTypingFont(itemFont) {
   return itemFont || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
 }
 
+function resolveRenderedFontFamily(el, fallbackFont) {
+  if (!el) return fallbackFont || '';
+  if (el.dataset && el.dataset.lockedFont) return el.dataset.lockedFont;
+  const hostItem = el.closest ? el.closest('.item') : null;
+  if (hostItem) {
+    const id = parseFloat(hostItem.dataset.id);
+    const obj = getActiveItems().find(i => i.id === id);
+    if (obj && obj.font) return obj.font;
+  }
+  const inlineFont = el.style && el.style.fontFamily;
+  if (inlineFont) return inlineFont;
+  const compFont = window.getComputedStyle ? window.getComputedStyle(el).fontFamily : '';
+  return compFont || fallbackFont || '';
+}
+
 function lockDomFontFamily(el, fontStr) {
   if (!el || !fontStr) return;
   el.dataset.lockedFont = fontStr;
@@ -308,7 +323,7 @@ function appendFontOptionToGroup(groupId, fontName, isLegacy = false) {
   registeredFontSet.add(key);
 
   const opt = document.createElement('option');
-  opt.value = `'${fontName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+  opt.value = isLegacy ? `'${fontName}'` : `'${fontName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
   opt.textContent = fontName;
   grp.appendChild(opt);
 }
@@ -317,6 +332,14 @@ function extractCleanFontName(entryName) {
   const leaf = (entryName.split('/').pop() || '').replace(/\.(ttf|otf)$/i, '').trim();
   if (!leaf || leaf.startsWith('._')) return '';
   return leaf;
+}
+
+function buildFontCssValue(cleanName) {
+  if (!cleanName) return "'Noto Sans Devanagari', Mangal, sans-serif";
+  if (isLegacyNonUnicodeFont(cleanName)) {
+    return `'${cleanName}'`;
+  }
+  return `'${cleanName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
 }
 
 async function registerExtractedFont(cleanName, arrayBuffer, groupId, isLegacy = false) {
@@ -349,7 +372,7 @@ function renderSpecialFontListUI() {
   listEl.innerHTML = '';
   SPECIAL_FONT_FILES_ORDERED.forEach((fileName, idx) => {
     const cleanName = extractCleanFontName(fileName);
-    const fontCss = `'${cleanName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+    const fontCss = buildFontCssValue(cleanName);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sfp-item' + (activeSpecialFontFamily === fontCss ? ' selected-sfp' : '');
@@ -373,7 +396,7 @@ function toggleSpecialFontMaster() {
   specialFontToolEnabled = !specialFontToolEnabled;
   if (specialFontToolEnabled && !activeSpecialFontFamily) {
     const firstClean = extractCleanFontName(SPECIAL_FONT_FILES_ORDERED[0]);
-    activeSpecialFontFamily = `'${firstClean}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+    activeSpecialFontFamily = buildFontCssValue(firstClean);
   }
   renderSpecialFontListUI();
   if (specialFontToolEnabled && activeSpecialFontFamily) {
@@ -566,16 +589,20 @@ function syncHostFromEditable(editableEl) {
   if (hostObj) {
     hostObj.richHtml = editableEl.innerHTML;
     hostObj.text = editableEl.textContent;
+    if (editableEl.dataset && editableEl.dataset.lockedFont) {
+      hostObj.font = editableEl.dataset.lockedFont;
+    }
     persistLocal();
   }
 }
 
-// सिलेक्ट केलेल्या अक्षर/शब्द/ओळींवर span लावून त्यावर स्टाईल लागू करणे
+// सिलेक्ट केलेल्या अक्षर/शब्द/ओळींवर span लावून त्यावर स्टाईल लागू करणे (उमटलेला फॉन्ट कायम ठेवून)
 function applyStyleToSelectedRange(editableEl, applyFn) {
   const range = getActiveSelectionRange(editableEl);
   if (!range) return false;
 
   pushUndo();
+  const baseFont = resolveRenderedFontFamily(editableEl, document.getElementById('fontFamily').value);
   const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
   const closestSpan = startEl && startEl.closest ? startEl.closest('.pm-sel-span') : null;
 
@@ -600,7 +627,12 @@ function applyStyleToSelectedRange(editableEl, applyFn) {
     }
   }
 
+  const existingSpanFont = resolveRenderedFontFamily(targetSpan, baseFont);
+  if (existingSpanFont) lockDomFontFamily(targetSpan, existingSpanFont);
   applyFn(targetSpan);
+  if (targetSpan.dataset && targetSpan.dataset.lockedFont) {
+    targetSpan.style.setProperty('font-family', targetSpan.dataset.lockedFont, 'important');
+  }
   syncHostFromEditable(editableEl);
   return true;
 }
@@ -816,7 +848,37 @@ function clearSavedCache() {
 function setQuickFontSize(sz) {
   const inp = document.getElementById('fontSize');
   if (inp) inp.value = sz;
-  applyFormat();
+  applySizeToActiveStyle(sz);
+}
+
+function applySizeToActiveStyle(rawSize) {
+  const sizeVal = Math.max(4, Math.min(300, parseFloat(rawSize) || 12));
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const applied = applyStyleToSelectedRange(editableEl, (span) => {
+      span.style.fontSize = sizeVal + 'px';
+    });
+    if (applied) return;
+
+    const hostDom = editableEl.closest('.item');
+    const hostId = hostDom ? parseFloat(hostDom.dataset.id) : null;
+    const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
+    if (hostObj) {
+      pushUndo();
+      hostObj.size = sizeVal;
+      editableEl.style.fontSize = sizeVal + 'px';
+      syncHostFromEditable(editableEl);
+      return;
+    }
+  }
+
+  if (!selectedIds.length) return;
+  pushUndo();
+  getActiveItems().forEach(it => {
+    if (!selectedIds.includes(it.id)) return;
+    it.size = sizeVal;
+  });
+  renderPage();
 }
 
 function duplicateSelected() {
@@ -1785,6 +1847,7 @@ function renderPage() {
     document.getElementById('objY').value = selectedEl.item.y;
     document.getElementById('objW').value = selectedEl.item.w || selectedEl.el.offsetWidth;
     document.getElementById('objH').value = selectedEl.item.h || selectedEl.el.offsetHeight;
+    if (selectedEl.item.size) document.getElementById('fontSize').value = selectedEl.item.size;
     if (selectedEl.item.leading) document.getElementById('lineLeading').value = selectedEl.item.leading;
     document.getElementById('wordSpacingInput').value = selectedEl.item.wordSpacing ?? 0;
     document.getElementById('charSpacingInput').value = selectedEl.item.tracking ?? 0;
@@ -2222,7 +2285,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         }
         el.contentEditable = 'false';
         el.classList.remove('editing-text');
-        const lockedFont = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
+        const lockedFont = resolveRenderedFontFamily(el, item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif");
         item.font = lockedFont;
         lockDomFontFamily(el, lockedFont);
         el.querySelectorAll('[data-locked-font]').forEach(sp => {
@@ -2265,6 +2328,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('objH').value = item.h || el.offsetHeight;
       document.getElementById('rotateDeg').value = item.rotate || 0;
       document.getElementById('skewDeg').value = item.skew || 0;
+      if (item.size) document.getElementById('fontSize').value = item.size;
       if (item.leading) document.getElementById('lineLeading').value = item.leading;
       document.getElementById('wordSpacingInput').value = item.wordSpacing ?? 0;
       document.getElementById('charSpacingInput').value = item.tracking ?? 0;
@@ -2397,7 +2461,7 @@ page.addEventListener('pointerdown', (e) => {
   }
 });
 
-/* Control Palette & Typography Functions (Selection-Aware) */
+/* Control Palette & Typography Functions (Selection-Aware & Active Style Locked) */
 function switchCpView(mode) {
   document.getElementById('btnCharView').classList.toggle('active', mode === 'char');
   document.getElementById('btnParaView').classList.toggle('active', mode === 'para');
