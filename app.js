@@ -378,6 +378,9 @@ function toggleSpecialFontMaster() {
   renderSpecialFontListUI();
   if (specialFontToolEnabled && activeSpecialFontFamily) {
     applySpecialFontToCurrentCursorOrSelection(activeSpecialFontFamily);
+  } else if (!specialFontToolEnabled) {
+    const panel = document.getElementById('specialFontPanel');
+    if (panel) panel.style.display = 'none';
   }
 }
 
@@ -386,6 +389,8 @@ function selectSpecialFontFromList(fontCss) {
   specialFontToolEnabled = true;
   renderSpecialFontListUI();
   applySpecialFontToCurrentCursorOrSelection(fontCss);
+  const panel = document.getElementById('specialFontPanel');
+  if (panel) panel.style.display = 'none';
 }
 
 function applySpecialFontToCurrentCursorOrSelection(fontCss) {
