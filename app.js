@@ -1310,7 +1310,7 @@ function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
   }
 }
 
-/* Floating Toolbox (Drag to Pin at Any Position; Never Pops Up During Text Selection) */
+/* Floating Toolbox (Long-Press to Open, Drag to Pin at Any Position, Skips When Selecting Text) */
 function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
 
 function showContextMenuAt(x, y) {
@@ -1999,6 +1999,11 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       document.getElementById('wordSpacingInput').value = item.wordSpacing ?? 0;
       document.getElementById('charSpacingInput').value = item.tracking ?? 0;
 
+      const lpTimer = setTimeout(() => { showContextMenuAt(e.clientX, e.clientY); }, 550);
+      const cancelLp = () => clearTimeout(lpTimer);
+      window.addEventListener('pointermove', cancelLp, { once: true });
+      window.addEventListener('pointerup', cancelLp, { once: true });
+
       if (isLocked) return;
 
       e.stopPropagation();
@@ -2015,7 +2020,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       const ySnaps = [state.marginTop, page.offsetHeight - state.marginBottom, ...state.hGuides];
 
       function onMove(ev) {
-        if (!ev.isPrimary) return;
+        if (!ev.isPrimary) { clearTimeout(lpTimer); return; }
+        if (Math.abs(ev.clientX - sx) > 5 || Math.abs(ev.clientY - sy) > 5) clearTimeout(lpTimer);
         if (currentTool === 'rotate') {
           item.rotate = Math.round(origRot + (ev.clientX - sx));
           el.style.transform = `rotate(${item.rotate}deg)`;
@@ -2039,6 +2045,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         }
       }
       function onUp() {
+        clearTimeout(lpTimer);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         persistLocal();
