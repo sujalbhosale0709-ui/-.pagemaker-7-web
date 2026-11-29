@@ -517,7 +517,7 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
-// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे
+// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे (पुनः सिलेक्ट केल्यावरही अचूक अपडेट होईल)
 document.addEventListener('selectionchange', () => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -574,10 +574,10 @@ function getActiveSelectionRange(editableEl) {
   const sel = window.getSelection();
   if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
     const r = sel.getRangeAt(0);
-    if (editableEl.contains(r.commonAncestorContainer)) return r;
+    if (editableEl.contains(r.commonAncestorContainer)) return r.cloneRange();
   }
   if (savedTextRange && editableEl.contains(savedTextRange.commonAncestorContainer) && !savedTextRange.collapsed) {
-    return savedTextRange;
+    return savedTextRange.cloneRange();
   }
   return null;
 }
@@ -596,7 +596,17 @@ function syncHostFromEditable(editableEl) {
   }
 }
 
-// सिलेक्ट केलेल्या अक्षर/शब्द/ओळींवर span लावून त्यावर स्टाईल लागू करणे (उमटलेला फॉन्ट कायम ठेवून)
+function restoreSelectionOnElement(el) {
+  const sel = window.getSelection();
+  if (!sel || !el) return;
+  sel.removeAllRanges();
+  const r = document.createRange();
+  r.selectNodeContents(el);
+  sel.addRange(r);
+  savedTextRange = r.cloneRange();
+}
+
+// सिलेक्ट केलेल्या अक्षर/शब्द/ओळींवर span लावून त्यावर स्टाईल लागू करणे (कितीही वेळा पुन्हा सिलेक्ट करून बदलता येते)
 function applyStyleToSelectedRange(editableEl, applyFn) {
   const range = getActiveSelectionRange(editableEl);
   if (!range) return false;
@@ -604,27 +614,36 @@ function applyStyleToSelectedRange(editableEl, applyFn) {
   pushUndo();
   const baseFont = resolveRenderedFontFamily(editableEl, document.getElementById('fontFamily').value);
   const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-  const closestSpan = startEl && startEl.closest ? startEl.closest('.pm-sel-span') : null;
+  const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+  const startSpan = startEl && startEl.closest ? startEl.closest('.pm-sel-span') : null;
+  const endSpan = endEl && endEl.closest ? endEl.closest('.pm-sel-span') : null;
 
+  const selectedTextStr = range.toString();
   let targetSpan = null;
-  if (closestSpan && closestSpan.textContent === range.toString()) {
-    targetSpan = closestSpan;
+
+  if (startSpan && startSpan === endSpan && startSpan.textContent.trim() === selectedTextStr.trim()) {
+    targetSpan = startSpan;
   } else {
     const span = document.createElement('span');
     span.className = 'pm-sel-span';
     const frag = range.extractContents();
+    // आधीच्या आतील spans मधील अनावश्यक font-size / जुने spans स्वच्छ करून नव्या स्पॅनमध्ये घ्या
+    frag.querySelectorAll('.pm-sel-span').forEach(innerSp => {
+      const innerFont = resolveRenderedFontFamily(innerSp, baseFont);
+      const innerTextNode = document.createTextNode(innerSp.textContent);
+      if (innerFont && innerFont !== baseFont) {
+        const keepFontSp = document.createElement('span');
+        keepFontSp.className = 'pm-sel-span';
+        lockDomFontFamily(keepFontSp, innerFont);
+        keepFontSp.appendChild(innerTextNode);
+        innerSp.replaceWith(keepFontSp);
+      } else {
+        innerSp.replaceWith(innerTextNode);
+      }
+    });
     span.appendChild(frag);
     range.insertNode(span);
     targetSpan = span;
-
-    const sel = window.getSelection();
-    if (sel) {
-      sel.removeAllRanges();
-      const newR = document.createRange();
-      newR.selectNodeContents(targetSpan);
-      sel.addRange(newR);
-      savedTextRange = newR.cloneRange();
-    }
   }
 
   const existingSpanFont = resolveRenderedFontFamily(targetSpan, baseFont);
@@ -633,6 +652,7 @@ function applyStyleToSelectedRange(editableEl, applyFn) {
   if (targetSpan.dataset && targetSpan.dataset.lockedFont) {
     targetSpan.style.setProperty('font-family', targetSpan.dataset.lockedFont, 'important');
   }
+  restoreSelectionOnElement(targetSpan);
   syncHostFromEditable(editableEl);
   return true;
 }
