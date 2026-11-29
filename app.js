@@ -102,6 +102,20 @@ const ALLFONT_ZIP_SOURCES = [
 ];
 
 const registeredFontSet = new Set();
+const loadedFontFaces = [];
+
+function lockDomFontFamily(el, fontStr) {
+  if (!el || !fontStr) return;
+  el.dataset.lockedFont = fontStr;
+  el.style.setProperty('font-family', fontStr, 'important');
+}
+
+function enforceAllLockedFonts() {
+  document.querySelectorAll('[data-locked-font]').forEach(el => {
+    const f = el.dataset.lockedFont;
+    if (f) el.style.setProperty('font-family', f, 'important');
+  });
+}
 
 function isLegacyNonUnicodeFont(fontFamilyStr) {
   if (!fontFamilyStr) return false;
@@ -251,7 +265,9 @@ async function registerExtractedFont(cleanName, arrayBuffer, groupId, isLegacy =
     const face = new FontFace(cleanName, arrayBuffer);
     await face.load();
     document.fonts.add(face);
+    loadedFontFaces.push(face);
     appendFontOptionToGroup(groupId, cleanName, isLegacy);
+    enforceAllLockedFonts();
   } catch {
     appendFontOptionToGroup(groupId, cleanName, isLegacy);
   }
@@ -302,6 +318,13 @@ async function loadFontsFromAllfontZips() {
   }
   renderPage();
 }
+
+window.addEventListener('beforeprint', () => {
+  loadedFontFaces.forEach(f => {
+    try { document.fonts.add(f); } catch {}
+  });
+  enforceAllLockedFonts();
+});
 
 const page = document.getElementById('page');
 const marginBox = document.getElementById('marginBox');
@@ -1565,6 +1588,7 @@ function renderPage() {
 
   syncMasterButtons();
   updateSelectionVisuals();
+  enforceAllLockedFonts();
 
   const zoomPct = Math.round((parseFloat(document.getElementById('zoomSelect').value) || 1) * 100);
   document.getElementById('statusBar').textContent =
@@ -1775,7 +1799,6 @@ function createDomItem(item, isMasterGhost, layerLocked) {
   const isLocked = item.locked || layerLocked;
   const isTextBox = item.type === 'text' || isFrame;
   el.className = `item ${item.type}-item` +
-    (isTextBox ? ' pagemaker-textbox' : '') +
     (isFrame ? ' frame-item' : '') +
     (isLocked ? ' locked' : '') +
     (item.nonprinting ? ' nonprinting' : '') +
@@ -1813,8 +1836,10 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     `;
     const inner = el.querySelector('.shape-inner-text');
     if (item.richHtml) inner.innerHTML = item.richHtml;
+    const shapeFont = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
+    if (!item.font) item.font = shapeFont;
     inner.style.color = strokeCol;
-    inner.style.fontFamily = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
+    lockDomFontFamily(inner, shapeFont);
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
@@ -1835,7 +1860,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         const nextFocus = ev.relatedTarget;
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) return;
         inner.contentEditable = 'false';
-        inner.style.fontFamily = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
+        lockDomFontFamily(inner, item.font || shapeFont);
         if (!isLocked) {
           item.text = inner.textContent;
           item.richHtml = inner.innerHTML;
@@ -1919,6 +1944,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     el.innerHTML = html;
   } else if (isTextBox) {
     const activeFontName = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
+    if (!item.font) item.font = activeFontName;
     if (item.richHtml && !isMasterGhost && !el.isContentEditable) {
       el.innerHTML = item.richHtml;
     } else {
@@ -1931,7 +1957,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     }
     el.style.color = item.reverse ? '#ffffff' : (item.stroke || '#000000');
     if (item.reverse) el.style.background = '#000000';
-    el.style.fontFamily = activeFontName;
+    lockDomFontFamily(el, activeFontName);
     el.style.fontSize = (item.size || 12) + 'px';
     el.style.lineHeight = (item.leading || 14.4) + 'px';
     el.style.letterSpacing = (item.tracking || 0) + 'px';
@@ -1984,7 +2010,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         }
         el.contentEditable = 'false';
         const lockedFont = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
-        el.style.fontFamily = lockedFont;
+        item.font = lockedFont;
+        lockDomFontFamily(el, lockedFont);
         if (!isLocked) {
           item.text = el.textContent;
           item.richHtml = null;
