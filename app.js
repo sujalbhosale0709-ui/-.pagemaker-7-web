@@ -81,8 +81,59 @@ let savedTextRange = null; // सिलेक्ट केलेल्या अ
 let pinnedContextMenuPos = null; // टूलबॉक्स एका जागी स्थिर ठेवण्यासाठी
 
 /* =========================================================
-   ALLFONT DIRECT TTF + ZIP LOADER & UNIVERSAL FONT LOCK
+   SPECIAL FONT FILE (SERIAL 1-45) + ALLFONT LOADER & FONT LOCK
    ========================================================= */
+const SPECIAL_FONT_FILES_ORDERED = [
+  'Arial Black.ttf',
+  'Arial Regular.ttf',
+  'Mangal Regular.ttf',
+  'Nirmala Regular.ttf',
+  'Times New Roman Regular.ttf',
+  'Shreelipi_0706 (1).TTF',
+  'Shreelipi_0708 (1).TTF',
+  'Shreelipi_0711.TTF',
+  'Shreelipi_0712.TTF',
+  'Shreelipi_0714.TTF',
+  'Shreelipi_0715.TTF',
+  'Shreelipi_2446.TTF',
+  'Shreelipi_4670.TTF',
+  'Shreelipi_4671.TTF',
+  'Shreelipi_4672.TTF',
+  'Shreelipi_4673.TTF',
+  'Shreelipi_4674.TTF',
+  'Shreelipi_4676.TTF',
+  'Shreelipi_4684.TTF',
+  'Shreelipi_5032.TTF',
+  'Shivaji01.ttf',
+  'Shivaji02.ttf',
+  'Shivaji05.ttf',
+  'K011.TTF',
+  'K012.TTF',
+  'K014.TTF',
+  'K016.TTF',
+  'K017.TTF',
+  'K050.ttf',
+  'KRDEV010.ttf',
+  'KRDEV011.ttf',
+  'KRDEV016.TTF',
+  'KRDEV040 BOLD.ttf',
+  'KRDEV080.TTF',
+  'KRDEV40.ttf',
+  'Kruti Dev 016.ttf',
+  'KF-Kiran Normal.ttf',
+  'Priya Normal.ttf',
+  'DVW-TTGanesh Normal.ttf',
+  'DVW-TTYogesh Normal.ttf',
+  'ARJUN_TH.TTF',
+  'ARJUN_WD.TTF',
+  'Marathi Sharada Normal.ttf',
+  'Marathi-Kanak Normal.ttf',
+  'Priya.ttf'
+];
+
+let specialFontToolEnabled = false;
+let activeSpecialFontFamily = '';
+
 const DIRECT_TTF_SOURCES = [
   { url: 'allfont/newlipi220709.TTF', groupId: 'zipGroup_newlipi', name: 'newlipi220709', legacy: true },
   { url: 'allfont/ARJUN_TH.TTF', groupId: 'zipGroup_newlipi', name: 'ARJUN_TH', legacy: true },
@@ -103,6 +154,13 @@ const ALLFONT_ZIP_SOURCES = [
 
 const registeredFontSet = new Set();
 const loadedFontFaces = [];
+
+function getEffectiveTypingFont(itemFont) {
+  if (specialFontToolEnabled && activeSpecialFontFamily) {
+    return activeSpecialFontFamily;
+  }
+  return itemFont || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
+}
 
 function lockDomFontFamily(el, fontStr) {
   if (!el || !fontStr) return;
@@ -131,7 +189,12 @@ function isLegacyNonUnicodeFont(fontFamilyStr) {
     f.includes('shivaji') ||
     f.includes('krutidev') ||
     f.includes('kiran') ||
-    f.includes('dvbw')
+    f.includes('dvbw') ||
+    f.includes('k01') ||
+    f.includes('k050') ||
+    f.includes('krdev') ||
+    f.includes('kruti') ||
+    f.includes('dvw-')
   );
 }
 
@@ -230,7 +293,6 @@ function romanWordToDevanagari(word) {
   return out;
 }
 
-// नॉन-युनिकोड फॉन्ट निवडलेला असल्यास कीबोर्डचा मजकूर जसाच्या तसा राहतो; फक्त युनिकोड फॉन्टसाठी रोमन->मराठी होते
 function autoConvertForSelectedFont(text, fontFamilyStr) {
   if (!text) return '';
   if (isLegacyNonUnicodeFont(fontFamilyStr)) return text;
@@ -264,10 +326,107 @@ async function registerExtractedFont(cleanName, arrayBuffer, groupId, isLegacy =
     await face.load();
     document.fonts.add(face);
     loadedFontFaces.push(face);
-    appendFontOptionToGroup(groupId, cleanName, isLegacy);
+    if (groupId) appendFontOptionToGroup(groupId, cleanName, isLegacy);
     enforceAllLockedFonts();
   } catch {
-    appendFontOptionToGroup(groupId, cleanName, isLegacy);
+    if (groupId) appendFontOptionToGroup(groupId, cleanName, isLegacy);
+  }
+}
+
+function renderSpecialFontListUI() {
+  const listEl = document.getElementById('specialFontList');
+  const toggleBtn = document.getElementById('btnSpecialFontToggle');
+  const toolBtn = document.getElementById('btnFontTool');
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('on', specialFontToolEnabled);
+    toggleBtn.textContent = specialFontToolEnabled ? 'ON' : 'OFF';
+  }
+  if (toolBtn) {
+    toolBtn.classList.toggle('active-on', specialFontToolEnabled);
+  }
+  if (!listEl) return;
+
+  listEl.innerHTML = '';
+  SPECIAL_FONT_FILES_ORDERED.forEach((fileName, idx) => {
+    const cleanName = extractCleanFontName(fileName);
+    const fontCss = `'${cleanName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sfp-item' + (activeSpecialFontFamily === fontCss ? ' selected-sfp' : '');
+    btn.onmousedown = (e) => e.preventDefault();
+    btn.innerHTML = `<span class="sfp-num">${idx + 1}.</span><span>${cleanName}</span>`;
+    btn.onclick = () => selectSpecialFontFromList(fontCss);
+    listEl.appendChild(btn);
+  });
+}
+
+function toggleSpecialFontPanel(e) {
+  if (e) e.stopPropagation();
+  const panel = document.getElementById('specialFontPanel');
+  if (!panel) return;
+  const isHidden = panel.style.display === 'none';
+  panel.style.display = isHidden ? 'flex' : 'none';
+  renderSpecialFontListUI();
+}
+
+function toggleSpecialFontMaster() {
+  specialFontToolEnabled = !specialFontToolEnabled;
+  if (specialFontToolEnabled && !activeSpecialFontFamily) {
+    const firstClean = extractCleanFontName(SPECIAL_FONT_FILES_ORDERED[0]);
+    activeSpecialFontFamily = `'${firstClean}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+  }
+  renderSpecialFontListUI();
+  if (specialFontToolEnabled && activeSpecialFontFamily) {
+    applySpecialFontToCurrentCursorOrSelection(activeSpecialFontFamily);
+  }
+}
+
+function selectSpecialFontFromList(fontCss) {
+  activeSpecialFontFamily = fontCss;
+  specialFontToolEnabled = true;
+  renderSpecialFontListUI();
+  applySpecialFontToCurrentCursorOrSelection(fontCss);
+}
+
+function applySpecialFontToCurrentCursorOrSelection(fontCss) {
+  const editableEl = getEditableTargetForSelection();
+  if (editableEl) {
+    const applied = applyStyleToSelectedRange(editableEl, (span) => {
+      lockDomFontFamily(span, fontCss);
+    });
+    if (!applied) {
+      const hostDom = editableEl.closest('.item');
+      const hostId = hostDom ? parseFloat(hostDom.dataset.id) : null;
+      const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
+      if (hostObj) {
+        pushUndo();
+        hostObj.font = fontCss;
+      }
+      lockDomFontFamily(editableEl, fontCss);
+      syncHostFromEditable(editableEl);
+    }
+    return;
+  }
+  if (selectedIds.length) {
+    pushUndo();
+    getActiveItems().forEach(it => {
+      if (selectedIds.includes(it.id)) it.font = fontCss;
+    });
+    renderPage();
+  }
+}
+
+async function loadSpecialFontFolderOrdered() {
+  for (const fileName of SPECIAL_FONT_FILES_ORDERED) {
+    const cleanName = extractCleanFontName(fileName);
+    if (!cleanName) continue;
+    try {
+      const encodedUrl = encodeURI(`special font file/${fileName}`);
+      const resp = await fetch(`${encodedUrl}?v=${Date.now()}`, { cache: 'no-store' });
+      if (!resp.ok) continue;
+      const buf = await resp.arrayBuffer();
+      await registerExtractedFont(cleanName, buf, null, isLegacyNonUnicodeFont(cleanName));
+    } catch {}
   }
 }
 
@@ -310,6 +469,7 @@ async function loadSingleZipFonts(src) {
 }
 
 async function loadFontsFromAllfontZips() {
+  await loadSpecialFontFolderOrdered();
   await loadDirectTtfFonts();
   if (typeof JSZip !== 'undefined') {
     await Promise.all(ALLFONT_ZIP_SOURCES.map(src => loadSingleZipFonts(src)));
@@ -339,6 +499,25 @@ document.addEventListener('selectionchange', () => {
     : range.commonAncestorContainer.parentElement;
   if (container && container.closest && (container.closest('[contenteditable="true"]') || container.closest('.pagemaker-textbox') || container.closest('.shape-inner-text'))) {
     savedTextRange = range.cloneRange();
+  }
+});
+
+// पानावर कुठेही कर्सर आल्यावर Special Font Tool ON असल्यास तोच फॉन्ट लागू करणे
+document.addEventListener('focusin', (e) => {
+  if (!specialFontToolEnabled || !activeSpecialFontFamily) return;
+  const target = e.target;
+  if (!target || !target.closest) return;
+  if (target.closest('.special-font-panel, #controlPalette, .touch-strip, .menubar')) return;
+  if (target.isContentEditable || target.classList.contains('text-item') || target.classList.contains('shape-inner-text')) {
+    const hostDom = target.closest('.item');
+    const hostId = hostDom ? parseFloat(hostDom.dataset.id) : null;
+    const hostObj = hostId ? getActiveItems().find(i => i.id === hostId) : null;
+    if (hostObj && !hostObj.font) {
+      hostObj.font = activeSpecialFontFamily;
+    }
+    if (!target.dataset.lockedFont) {
+      lockDomFontFamily(target, activeSpecialFontFamily);
+    }
   }
 });
 
@@ -851,6 +1030,10 @@ function enterTextEditModeOnDom(el, item) {
   updateSelectionVisuals();
   el.classList.add('editing-text');
   el.contentEditable = 'true';
+  if (specialFontToolEnabled && activeSpecialFontFamily) {
+    item.font = activeSpecialFontFamily;
+    lockDomFontFamily(el, activeSpecialFontFamily);
+  }
   el.focus();
 }
 
@@ -882,7 +1065,7 @@ function startDirectMarginTextBox() {
       y: box.y,
       w: box.w,
       h: box.h,
-      font: document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif",
+      font: getEffectiveTypingFont(document.getElementById('fontFamily').value),
       size: parseFloat(document.getElementById('fontSize').value) || 14,
       leading: parseFloat(document.getElementById('lineLeading').value) || 18,
       tracking: parseFloat(document.getElementById('charSpacingInput').value) || 0,
@@ -914,6 +1097,10 @@ function editShapeTextNow() {
   if (!inner) return;
   selectedEl.el.classList.add('editing-text');
   inner.contentEditable = 'true';
+  if (specialFontToolEnabled && activeSpecialFontFamily) {
+    selectedEl.item.font = activeSpecialFontFamily;
+    lockDomFontFamily(inner, activeSpecialFontFamily);
+  }
   inner.focus();
 }
 
@@ -1083,7 +1270,7 @@ document.getElementById('leftRulerCanvas').addEventListener('pointerdown', (e) =
   function drop(ev) {
     const x = Math.round((ev.clientX - rect.left) / zoom);
     if (x >= 0 && x <= page.offsetWidth) { state.vGuides.push(x); renderPage(); }
-    window.addEventListener('pointerup', drop);
+    window.removeEventListener('pointerup', drop);
   }
   window.addEventListener('pointerup', drop);
 });
@@ -1358,7 +1545,7 @@ function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
     y,
     w: boxW,
     h: boxH,
-    font: document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif",
+    font: getEffectiveTypingFont(document.getElementById('fontFamily').value),
     size: 11,
     leading: 13.5,
     z: getActiveItems().length + 5,
@@ -1864,6 +2051,10 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         e.stopPropagation();
         el.classList.add('editing-text');
         inner.contentEditable = 'true';
+        if (specialFontToolEnabled && activeSpecialFontFamily) {
+          item.font = activeSpecialFontFamily;
+          lockDomFontFamily(inner, activeSpecialFontFamily);
+        }
         inner.focus();
       });
       inner.addEventListener('pointerdown', (e) => {
@@ -1876,7 +2067,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       });
       inner.addEventListener('blur', (ev) => {
         const nextFocus = ev.relatedTarget;
-        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar')) return;
+        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar, .special-font-panel')) return;
         inner.contentEditable = 'false';
         el.classList.remove('editing-text');
         lockDomFontFamily(inner, item.font || shapeFont);
@@ -2021,7 +2212,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       });
       el.addEventListener('blur', (ev) => {
         const nextFocus = ev.relatedTarget;
-        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar')) {
+        if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar, .special-font-panel')) {
           return;
         }
         el.contentEditable = 'false';
@@ -2138,7 +2329,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 document.querySelectorAll('.tool-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     const t = btn.dataset.tool;
-    if (t === 'shapesGallery' || t === 'familyTree') return;
+    if (t === 'shapesGallery' || t === 'familyTree' || t === 'fontTool') return;
     switchActiveTool(t);
   });
 });
@@ -2152,7 +2343,7 @@ page.addEventListener('pointerdown', (e) => {
     document.activeElement.blur();
   }
 
-  if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop' || currentTool === 'shapesGallery' || currentTool === 'familyTree') {
+  if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop' || currentTool === 'shapesGallery' || currentTool === 'familyTree' || currentTool === 'fontTool') {
     selectedIds = [];
     selectedEl = null;
     updateSelectionVisuals();
@@ -2178,7 +2369,7 @@ page.addEventListener('pointerdown', (e) => {
     layer: state.activeLayer,
     stroke: state.activeStroke,
     fill: state.activeFill,
-    font: document.getElementById('fontFamily').value,
+    font: getEffectiveTypingFont(document.getElementById('fontFamily').value),
     size: parseFloat(document.getElementById('fontSize').value) || 12,
     leading: parseFloat(document.getElementById('lineLeading').value) || 14.4,
     tracking: parseFloat(document.getElementById('charSpacingInput').value) || 0,
@@ -3014,6 +3205,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Delete') { deleteSelected(); }
 });
 
+renderSpecialFontListUI();
 renderPage();
 loadRemoteChangesAll();
 loadFontsFromAllfontZips();
