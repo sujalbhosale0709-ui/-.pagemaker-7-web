@@ -1713,7 +1713,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     const inner = el.querySelector('.shape-inner-text');
     if (item.richHtml) inner.innerHTML = item.richHtml;
     inner.style.color = strokeCol;
-    inner.style.fontFamily = item.font || "'Font30714', 'Noto Sans Devanagari', Mangal, 'Times New Roman', serif";
+    inner.style.fontFamily = item.font || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
@@ -1734,7 +1734,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         const nextFocus = ev.relatedTarget;
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette')) return;
         inner.contentEditable = 'false';
-        inner.style.fontFamily = "'Font30714', sans-serif";
+        inner.style.fontFamily = item.font || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
         if (!isLocked) {
           item.text = inner.textContent;
           item.richHtml = inner.innerHTML;
@@ -1882,7 +1882,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
           return;
         }
         el.contentEditable = 'false';
-        el.style.fontFamily = "'Font30714', sans-serif";
+        const lockedFont = item.font || document.getElementById('fontFamily').value || "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif";
+        el.style.fontFamily = lockedFont;
         if (!isLocked) {
           item.text = el.textContent;
           item.richHtml = null;
