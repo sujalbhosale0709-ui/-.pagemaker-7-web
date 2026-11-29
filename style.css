@@ -3,10 +3,34 @@
     src: url('allfont/Shreelipi_0714.TTF') format('truetype'), url('30714.ttf') format('truetype');
 }
 
-.pagemaker-textbox,
-.pagemaker-textbox:focus,
-.pagemaker-textbox * {
-    font-family: 'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif !important;
+@font-face {
+    font-family: 'newlipi220709';
+    src: url('allfont/newlipi220709.TTF') format('truetype'), url('allfont/newlipi220709.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'ARJUN_TH';
+    src: url('allfont/ARJUN_TH.TTF') format('truetype');
+}
+
+@font-face {
+    font-family: 'ARJUN_WD';
+    src: url('allfont/ARJUN_WD.TTF') format('truetype');
+}
+
+@font-face {
+    font-family: 'Marathi Sharada Normal';
+    src: url('allfont/Marathi%20Sharada%20Normal.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'Marathi-Kanak Normal';
+    src: url('allfont/Marathi-Kanak%20Normal.ttf') format('truetype');
+}
+
+@font-face {
+    font-family: 'Priya';
+    src: url('allfont/Priya.ttf') format('truetype');
 }
 
 * { box-sizing: border-box; font-family: Tahoma, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
@@ -204,7 +228,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 
 .text-item { min-width: 54px; min-height: 22px; padding: 4px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; overflow: hidden; }
 .text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; user-select: text; -webkit-user-select: text; touch-action: auto; }
-.pm-sel-span { display: inline; }
+.pm-sel-span { display: inline; font-family: inherit; }
 .rect-item { width: 150px; height: 95px; }
 .ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
 .polygon-item { width: 120px; height: 120px; }
