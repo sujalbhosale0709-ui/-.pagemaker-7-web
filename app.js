@@ -80,7 +80,7 @@ let multiSelectTouch = false;
 let savedTextRange = null; // सिलेक्ट केलेल्या अक्षर/शब्द/ओळींची रेंज
 
 /* =========================================================
-   ALLFONT DIRECT TTF + ZIP LOADER & AUTO FONT CONVERSION
+   ALLFONT DIRECT TTF + ZIP LOADER & FONT CONVERSION
    ========================================================= */
 const DIRECT_TTF_SOURCES = [
   { url: 'allfont/Shreelipi_0714.TTF', groupId: 'zipGroup_shreelipi', name: 'Shreelipi_0714' }
@@ -191,10 +191,72 @@ function romanWordToDevanagari(word) {
   return out;
 }
 
+// Shree-Lipi 0714 / लिगसी की-मॅपिंग
+const SHREELIPI_0714_MAP = {
+  'अ': 'v', 'आ': 'vk', 'इ': 'b', 'ई': 'bZ', 'उ': 'm', 'ऊ': 'Å',
+  'ऋ': 'Í', 'ए': ',', 'ऐ': 'S', 'ओ': 'vks', 'औ': 'vkS',
+  'क': 'd', 'ख': '[k', 'ग': 'x', 'घ': '?k', 'ङ': '³',
+  'च': 'p', 'छ': 'N', 'ज': 'O', 'झ': '>', 'ञ': '´',
+  'ट': 'V', 'ठ': 'B', 'ड': 'M', 'ढ': '<', 'ण': '.k',
+  'त': 'r', 'थ': 'Fk', 'द': 'n', 'ध': '/k', 'न': 'u',
+  'प': 'i', 'फ': 'Q', 'ब': 'c', 'भ': 'Hk', 'म': 'e',
+  'य': ';', 'र': 'j', 'ल': 'b', 'ळ': 'G', 'व': 'o',
+  'श': "'k", 'ष': '"k', 'स': 'g', 'ह': 'g',
+  'क्ष': '{k', 'ज्ञ': 'K', 'त्र': '=k', 'श्र': 'J',
+  'ा': 'k', 'ि': 'f', 'ी': 'h', 'ु': 'u', 'ू': 'w',
+  'ृ': '`', 'े': 's', 'ै': 'S', 'ो': 'ks', 'ौ': 'kS',
+  'ं': 'a', 'ः': '%', 'ँ': '¡', '्': '~', '़': '', '।': 'A', '॥': 'AA',
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9'
+};
+
+function isShreelipiOrLegacyFont(fontName) {
+  if (!fontName) return false;
+  if (/shreelipi|shree-dev|shivaji|krutidev|kiran|dvbw/i.test(fontName)) return true;
+  if (/Noto Sans Devanagari|Mukta|Tiro Devanagari|Mangal|Kokila|Aparajita|Utsaah|Sakal Marathi|Times New Roman|Tahoma|Arial|Georgia|Courier/i.test(fontName)) {
+    return false;
+  }
+  return true;
+}
+
+function convertToShreelipi0714(devText) {
+  if (!devText) return '';
+  let out = '';
+  let i = 0;
+  while (i < devText.length) {
+    const twoChar = devText.slice(i, i + 2);
+    if (Object.prototype.hasOwnProperty.call(SHREELIPI_0714_MAP, twoChar)) {
+      out += SHREELIPI_0714_MAP[twoChar];
+      i += 2;
+      continue;
+    }
+
+    const ch = devText[i];
+    if (ch === 'ि' && out.length > 0) {
+      const lastChar = out[out.length - 1];
+      out = out.slice(0, -1) + 'f' + lastChar;
+      i += 1;
+      continue;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(SHREELIPI_0714_MAP, ch)) {
+      out += SHREELIPI_0714_MAP[ch];
+    } else {
+      out += ch;
+    }
+    i += 1;
+  }
+  return out;
+}
+
 // जो फॉन्ट निवडला असेल त्यानुसार रोमन/मराठी मजकूर आपोआप कन्व्हर्ट करणे
-function autoConvertForSelectedFont(text) {
+function autoConvertForSelectedFont(text, activeFont) {
   if (!text) return '';
-  return text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
+  const devText = text.replace(/[A-Za-z]+/g, (w) => romanWordToDevanagari(w));
+  if (isShreelipiOrLegacyFont(activeFont)) {
+    return convertToShreelipi0714(devText);
+  }
+  return devText;
 }
 
 function appendFontOptionToGroup(groupId, fontName) {
@@ -1821,7 +1883,7 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       let displayTxt = item.text || (isFrame ? 'Frame' : 'मजकूर येथे लिहा');
       if (isMasterGhost) displayTxt = displayTxt.replace(/LM|RM/g, formatPageNumber(state.currentPage + 1));
       if (!isMasterGhost && !el.isContentEditable) {
-        displayTxt = autoConvertForSelectedFont(displayTxt);
+        displayTxt = autoConvertForSelectedFont(displayTxt, activeFontName);
       }
       el.textContent = displayTxt;
     }
