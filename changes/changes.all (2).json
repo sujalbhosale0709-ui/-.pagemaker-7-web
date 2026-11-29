@@ -1,0 +1,87 @@
+{
+  "version": 3,
+  "fileName": "changes.all",
+  "updatedAt": 1795953643741,
+  "masterItemsL": [],
+  "masterItemsR": [],
+  "changeFolders": [
+    {
+      "id": "folder_1795934783538_1",
+      "name": "File 1",
+      "pageCount": 1,
+      "updatedAt": 1795934783538,
+      "pages": [
+        [
+          {
+            "id": 1795934464016.53,
+            "type": "text",
+            "text": "भदे गाय भाडे भ. दोएव्वोग द्बे9त्म्स क ओ3ग्रोव.स ज्ग b doebs9tksvlz setrila.s div dvelwnaof ruwoamx xkcncncnnfnfnfnnfnfnfnfnfndkididjdjdjiensndnndndndnndbdbfbbfbfbfbrnid.9dnndjiddnnfnd88fbfifbbdddbdbfbjfifjjfnfnfnfbhfhfhfhjfnfnd9 dosnsccxksooevf9 bdd",
+            "align": "left",
+            "x": 72,
+            "y": 63,
+            "w": 469,
+            "h": 734,
+            "font": "'Font30714', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif",
+            "size": 12,
+            "leading": 14.4,
+            "tracking": 0,
+            "wordSpacing": 0,
+            "z": 3,
+            "layer": "Default",
+            "richHtml": null,
+            "locked": false,
+            "rotate": 0,
+            "skew": 0
+          }
+        ]
+      ],
+      "pageMasterConfig": [
+        {
+          "L": false,
+          "R": false
+        }
+      ]
+    },
+    {
+      "id": "folder_1795953643734_2",
+      "name": "File 2",
+      "pageCount": 1,
+      "updatedAt": 1795953643736,
+      "pages": [
+        [
+          {
+            "id": 1795951853373.8452,
+            "type": "text",
+            "x": 54,
+            "y": 96,
+            "w": 505,
+            "h": 896,
+            "z": 4,
+            "layer": "Default",
+            "stroke": "#000000",
+            "fill": "#ffffff",
+            "font": "'newlipi220709', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif",
+            "size": 12,
+            "leading": 20,
+            "tracking": 0,
+            "wordSpacing": 0,
+            "rotate": 0,
+            "skew": 0,
+            "sides": 6,
+            "inset": 0,
+            "text": "5 jdhjdjd jdjjd hd9ejeidbrijxndnjdjdndjirngsi shitnd iend8fbdididnehsidjfnnfk diidkskbuikbdi djkfkfkgn▼",
+            "richHtml": "<div><span style=\"font-family: newlipi220709, &quot;Tiro Devanagari Marathi&quot;, Mukta, &quot;Noto Sans Devanagari&quot;, serif; letter-spacing: 0px;\">5 jdhjdjd jdjjd hd9ejeidbrijxndnjdjdndjirn</span></div><div><span style=\"font-family: newlipi220709, &quot;Tiro Devanagari Marathi&quot;, Mukta, &quot;Noto Sans Devanagari&quot;, serif; letter-spacing: 0px;\"></span></div><span class=\"pm-sel-span\" style=\"line-height: 14px;\"><div><span style=\"font-family: newlipi220709, &quot;Tiro Devanagari Marathi&quot;, Mukta, &quot;Noto Sans Devanagari&quot;, serif; letter-spacing: 0px;\">gsi shitnd iend8fbdididne</span></div><div><span style=\"font-family: newlipi220709, &quot;Tiro Devanagari Marathi&quot;, Mukta, &quot;Noto Sans Devanagari&quot;, serif; letter-spacing: 0px;\">hsidjfnnfk diidkskbuikbdi djkfkfkgn</span></div></span><div><span style=\"font-family: newlipi220709, &quot;Tiro Devanagari Marathi&quot;, Mukta, &quot;Noto Sans Devanagari&quot;, serif; letter-spacing: 0px;\"></span></div><div><div><div><div></div></div></div></div><div class=\"sel-handle h-nw\" data-dir=\"nw\"></div><div class=\"sel-handle h-n\" data-dir=\"n\"></div><div class=\"sel-handle h-ne\" data-dir=\"ne\"></div><div class=\"sel-handle h-e\" data-dir=\"e\"></div><div class=\"sel-handle h-se\" data-dir=\"se\"></div><div class=\"sel-handle h-s\" data-dir=\"s\"></div><div class=\"sel-handle h-sw\" data-dir=\"sw\"></div><div class=\"sel-handle h-w\" data-dir=\"w\"></div><div class=\"windowshade-top\"></div><div class=\"windowshade-bot overflow\" title=\"Text Overflow — Click to Thread\">▼</div>",
+            "locked": false,
+            "align": "justify"
+          }
+        ]
+      ],
+      "pageMasterConfig": [
+        {
+          "L": false,
+          "R": false
+        }
+      ]
+    }
+  ]
+}
