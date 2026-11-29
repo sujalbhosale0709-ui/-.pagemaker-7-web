@@ -81,7 +81,7 @@ let savedTextRange = null; // सिलेक्ट केलेल्या अ
 let pinnedContextMenuPos = null; // टूलबॉक्स एका जागी स्थिर ठेवण्यासाठी
 
 /* =========================================================
-   ALLFONT DIRECT TTF + ZIP LOADER & NON-UNICODE KEY-MAPPING
+   ALLFONT DIRECT TTF + ZIP LOADER & UNIVERSAL FONT LOCK
    ========================================================= */
 const DIRECT_TTF_SOURCES = [
   { url: 'allfont/newlipi220709.TTF', groupId: 'zipGroup_newlipi', name: 'newlipi220709', legacy: true },
@@ -246,9 +246,7 @@ function appendFontOptionToGroup(groupId, fontName, isLegacy = false) {
   registeredFontSet.add(key);
 
   const opt = document.createElement('option');
-  opt.value = isLegacy
-    ? `'${fontName}', sans-serif`
-    : `'${fontName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
+  opt.value = `'${fontName}', 'Tiro Devanagari Marathi', 'Mukta', 'Noto Sans Devanagari', serif`;
   opt.textContent = fontName;
   grp.appendChild(opt);
 }
