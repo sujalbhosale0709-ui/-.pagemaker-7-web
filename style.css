@@ -83,7 +83,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
   background: #fff; border: 1px solid #808080; padding: 2px 6px; font-size: 10.5px; font-weight: bold; color: #0a246a;
 }
 
-/* Floating Long-Press Toolbar */
+/* Floating Draggable Toolbar */
 .context-menu {
   position: fixed; width: 242px; background: #ece9d8;
   border: 2px solid #fff; outline: 1px solid #404040;
@@ -93,6 +93,7 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .cm-header {
   background: #0a246a; color: #fff; font-size: 11px; font-weight: bold;
   padding: 2px 6px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+  cursor: move; touch-action: none;
 }
 .cm-close {
   background: #ece9d8; color: #000; border: 1px solid #000; font-size: 10px; padding: 0 4px; cursor: pointer;
@@ -201,8 +202,8 @@ body { margin: 0; background: #808080; color: #000; user-select: none; overflow:
 .item.text-wrap { box-shadow: 0 0 0 5px rgba(59,130,246,0.28); }
 .item.masked { overflow: hidden; border: 1.5px dashed #16a34a !important; }
 
-.text-item { min-width: 54px; min-height: 22px; padding: 4px; white-space: pre-wrap; user-select: none; overflow: hidden; }
-.text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; user-select: text; touch-action: auto; }
+.text-item { min-width: 54px; min-height: 22px; padding: 4px; white-space: pre-wrap; user-select: text; -webkit-user-select: text; overflow: hidden; }
+.text-item[contenteditable="true"] { cursor: text; outline: 1.5px dashed #0055ff; user-select: text; -webkit-user-select: text; touch-action: auto; }
 .pm-sel-span { display: inline; }
 .rect-item { width: 150px; height: 95px; }
 .ellipse-item { width: 130px; height: 95px; border-radius: 50%; }
