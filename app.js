@@ -329,7 +329,7 @@ const marginBox = document.getElementById('marginBox');
 const pageNumBadge = document.getElementById('pageNumBadge');
 const masterBanner = document.getElementById('masterBanner');
 
-// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे (कोणताही बॉक्स सिलेक्ट नसला तरी निळ्या कर्सर सिलेक्शनवरून लागू होईल)
+// सिलेक्ट केलेल्या मजकुराची रेंज सतत जतन ठेवणे
 document.addEventListener('selectionchange', () => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -350,14 +350,14 @@ function getEditableTargetForSelection() {
   if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
     const r = sel.getRangeAt(0);
     const c = r.commonAncestorContainer.nodeType === 1 ? r.commonAncestorContainer : r.commonAncestorContainer.parentElement;
-    const box = c && c.closest ? c.closest('[contenteditable="true"], .pagemaker-textbox, .shape-inner-text') : null;
+    const box = c && c.closest ? c.closest('[contenteditable="true"], .shape-inner-text') : null;
     if (box && document.body.contains(box)) return box;
   }
   if (savedTextRange) {
     const c = savedTextRange.commonAncestorContainer.nodeType === 1
       ? savedTextRange.commonAncestorContainer
       : savedTextRange.commonAncestorContainer.parentElement;
-    const ed = c && c.closest ? c.closest('[contenteditable="true"], .pagemaker-textbox, .shape-inner-text') : null;
+    const ed = c && c.closest ? c.closest('[contenteditable="true"], .shape-inner-text') : null;
     if (ed && document.body.contains(ed)) return ed;
   }
   return null;
@@ -844,6 +844,16 @@ function toggleMultiSelectMode() {
   document.getElementById('btnMultiTouch').classList.toggle('active-mode', multiSelectTouch);
 }
 
+function enterTextEditModeOnDom(el, item) {
+  if (!el || !item) return;
+  selectedIds = [item.id];
+  selectedEl = { el, item };
+  updateSelectionVisuals();
+  el.classList.add('editing-text');
+  el.contentEditable = 'true';
+  el.focus();
+}
+
 function editSelectedTextNow() {
   if (!selectedEl) return;
   if (selectedEl.item.type === 'customShape' || selectedEl.item.type === 'borderFrame') {
@@ -852,8 +862,7 @@ function editSelectedTextNow() {
   }
   const isTextOrFrame = selectedEl.item.type === 'text' || selectedEl.item.type.endsWith('Frame') || selectedEl.item.isFrame;
   if (!isTextOrFrame) return;
-  selectedEl.el.contentEditable = 'true';
-  selectedEl.el.focus();
+  enterTextEditModeOnDom(selectedEl.el, selectedEl.item);
 }
 
 // मार्जिनच्या उजव्या-डाव्या आणि वर-खाली पूर्ण चौकोनात थेट लिहिण्यासाठी टेक्स्ट बॉक्स
@@ -895,8 +904,7 @@ function startDirectMarginTextBox() {
 
   const dom = page.querySelector(`.item[data-id="${targetObj.id}"]`);
   if (dom) {
-    dom.contentEditable = 'true';
-    dom.focus();
+    enterTextEditModeOnDom(dom, targetObj);
   }
 }
 
@@ -904,6 +912,7 @@ function editShapeTextNow() {
   if (!selectedEl) return;
   const inner = selectedEl.el.querySelector('.shape-inner-text');
   if (!inner) return;
+  selectedEl.el.classList.add('editing-text');
   inner.contentEditable = 'true';
   inner.focus();
 }
@@ -1074,7 +1083,7 @@ document.getElementById('leftRulerCanvas').addEventListener('pointerdown', (e) =
   function drop(ev) {
     const x = Math.round((ev.clientX - rect.left) / zoom);
     if (x >= 0 && x <= page.offsetWidth) { state.vGuides.push(x); renderPage(); }
-    window.removeEventListener('pointerup', drop);
+    window.addEventListener('pointerup', drop);
   }
   window.addEventListener('pointerup', drop);
 });
@@ -1361,12 +1370,11 @@ function addTextAtTreeTip(treeItem, tipXOnPage, tipYOnPage, isTop) {
 
   const dom = page.querySelector(`.item[data-id="${txtObj.id}"]`);
   if (dom) {
-    dom.contentEditable = 'true';
-    dom.focus();
+    enterTextEditModeOnDom(dom, txtObj);
   }
 }
 
-/* Floating Toolbox (Long-Press to Open, Drag to Pin at Any Position, Skips When Selecting Text) */
+/* Floating Toolbox (Long-Press to Open, Drag to Pin at Any Position) */
 function hideContextMenu() { document.getElementById('contextMenu').style.display = 'none'; }
 
 function showContextMenuAt(x, y) {
@@ -1852,9 +1860,14 @@ function createDomItem(item, isMasterGhost, layerLocked) {
     inner.style.fontSize = (item.size || 12) + 'px';
     inner.style.fontWeight = item.bold ? 'bold' : 'normal';
     if (!isMasterGhost) {
-      inner.contentEditable = 'true';
-      inner.addEventListener('pointerdown', (e) => {
+      el.addEventListener('dblclick', (e) => {
         e.stopPropagation();
+        el.classList.add('editing-text');
+        inner.contentEditable = 'true';
+        inner.focus();
+      });
+      inner.addEventListener('pointerdown', (e) => {
+        if (inner.isContentEditable) e.stopPropagation();
       });
       inner.addEventListener('input', () => {
         item.text = inner.textContent;
@@ -1864,6 +1877,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       inner.addEventListener('blur', (ev) => {
         const nextFocus = ev.relatedTarget;
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar')) return;
+        inner.contentEditable = 'false';
+        el.classList.remove('editing-text');
         lockDomFontFamily(inner, item.font || shapeFont);
         item.text = inner.textContent;
         item.richHtml = inner.innerHTML;
@@ -1995,20 +2010,9 @@ function createDomItem(item, isMasterGhost, layerLocked) {
 
   if (!isMasterGhost) {
     if (isTextBox) {
-      // मोबाईलच्या नैसर्गिक कर्सरप्रमाणे थेट टच करून सिलेक्ट/कॉपी/पेस्ट/स्टाईल करता यावी म्हणून नेहमी contentEditable सक्रिय
-      el.contentEditable = 'true';
-      el.addEventListener('pointerdown', (e) => {
-        if (e.target.classList && e.target.classList.contains('sel-handle')) return;
+      el.addEventListener('dblclick', (e) => {
         e.stopPropagation();
-        const lpTimer = setTimeout(() => {
-          selectedIds = [item.id];
-          selectedEl = { el, item };
-          updateSelectionVisuals();
-          showContextMenuAt(e.clientX, e.clientY);
-        }, 650);
-        const cancelLp = () => clearTimeout(lpTimer);
-        window.addEventListener('pointermove', cancelLp, { once: true });
-        window.addEventListener('pointerup', cancelLp, { once: true });
+        enterTextEditModeOnDom(el, item);
       });
       el.addEventListener('input', () => {
         item.text = el.textContent;
@@ -2020,6 +2024,8 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         if (nextFocus && nextFocus.closest && nextFocus.closest('#controlPalette, .touch-strip, .menubar')) {
           return;
         }
+        el.contentEditable = 'false';
+        el.classList.remove('editing-text');
         const lockedFont = item.font || document.getElementById('fontFamily').value || "'Noto Sans Devanagari', Mangal, sans-serif";
         item.font = lockedFont;
         lockDomFontFamily(el, lockedFont);
@@ -2028,12 +2034,16 @@ function createDomItem(item, isMasterGhost, layerLocked) {
         });
         item.text = el.textContent;
         item.richHtml = el.innerHTML;
+        switchActiveTool('pointer');
         persistLocal();
       });
     }
 
     el.addEventListener('pointerdown', (e) => {
-      if (isTextBox || el.isContentEditable || e.target.isContentEditable) return;
+      if (el.isContentEditable || e.target.isContentEditable) {
+        e.stopPropagation();
+        return;
+      }
       if (e.target.classList && (
         e.target.classList.contains('sel-handle') ||
         e.target.classList.contains('tree-tip-plus') ||
@@ -2068,7 +2078,10 @@ function createDomItem(item, isMasterGhost, layerLocked) {
       window.addEventListener('pointermove', cancelLp, { once: true });
       window.addEventListener('pointerup', cancelLp, { once: true });
 
-      if (isPosLocked) return;
+      if (isPosLocked) {
+        e.stopPropagation();
+        return;
+      }
 
       e.stopPropagation();
       pushUndo();
@@ -2130,12 +2143,20 @@ document.querySelectorAll('.tool-btn').forEach(btn => {
   });
 });
 
-/* Single-Box Creation Guard */
+/* Single-Box Creation & Deselect on Empty Page Tap */
 page.addEventListener('pointerdown', (e) => {
   if (!e.isPrimary) return;
   if (e.target !== page && e.target !== marginBox && e.target !== pageNumBadge) return;
+
+  if (document.activeElement && document.activeElement.isContentEditable) {
+    document.activeElement.blur();
+  }
+
   if (currentTool === 'pointer' || currentTool === 'hand' || currentTool === 'rotate' || currentTool === 'crop' || currentTool === 'shapesGallery' || currentTool === 'familyTree') {
-    selectedIds = []; selectedEl = null; updateSelectionVisuals(); updatePosReadout();
+    selectedIds = [];
+    selectedEl = null;
+    updateSelectionVisuals();
+    updatePosReadout();
     return;
   }
   if (currentTool === 'zoom') { zoomStep(0.25); return; }
@@ -2176,11 +2197,11 @@ page.addEventListener('pointerdown', (e) => {
 
   if (createdType === 'text') {
     const dom = page.querySelector(`.item[data-id="${newItem.id}"]`);
-    if (dom) { dom.contentEditable = 'true'; dom.focus(); }
+    if (dom) { enterTextEditModeOnDom(dom, newItem); }
   }
 });
 
-/* Control Palette & Typography Functions (Selection-Aware — कर्सरने निवडलेल्या मजकुरावर थेट लागू) */
+/* Control Palette & Typography Functions (Selection-Aware) */
 function switchCpView(mode) {
   document.getElementById('btnCharView').classList.toggle('active', mode === 'char');
   document.getElementById('btnParaView').classList.toggle('active', mode === 'para');
